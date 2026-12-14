@@ -1,0 +1,141 @@
+:root {
+  --bg-canvas: #040404;
+  --bg-surface: #0c0c0c;
+  --bg-surface-elevated: #171717;
+  --bg-glass: rgba(10, 10, 10, 0.84);
+
+  --text-primary: #ffffff;
+  --text-secondary: #a1a1aa;
+  --text-muted: #71717a;
+
+  --border-subtle: rgba(255, 255, 255, 0.14);
+  --border-strong: rgba(255, 255, 255, 0.32);
+
+  --accent-primary: #ffffff;
+  --accent-secondary: #d4d4d8;
+  --accent-success: #ffffff;
+  --accent-warning: #d4d4d8;
+  --accent-danger: #f43f5e;
+
+  --stage-glow: rgba(255, 255, 255, 0.14);
+  --stage-glow-secondary: rgba(255, 255, 255, 0.08);
+  --stage-accent: #ffffff;
+  --stage-accent-soft: rgba(255, 255, 255, 0.12);
+}
+
+/* Stage 1: Easy — Serene forest emerald green canvas with luminous mint-white puzzle pieces */
+[data-stage-theme="easy"] {
+  --bg-canvas: #052e22;
+  --bg-surface: #083d2e;
+  --bg-surface-elevated: #0c523e;
+  --bg-glass: rgba(6, 48, 36, 0.86);
+  --text-primary: #ecfdf5;
+  --text-secondary: #a7f3d0;
+  --text-muted: #6ee7b7;
+  --border-subtle: rgba(110, 231, 183, 0.24);
+  --border-strong: rgba(52, 211, 153, 0.48);
+  --accent-primary: #34d399;
+  --accent-secondary: #10b981;
+  --accent-success: #6ee7b7;
+  --stage-accent: #34d399;
+  --stage-accent-soft: rgba(52, 211, 153, 0.2);
+  --stage-glow: rgba(16, 185, 129, 0.34);
+  --stage-glow-secondary: rgba(110, 231, 183, 0.22);
+}
+
+/* Stage 2: Medium — Deep ocean & electric blue water arena */
+[data-stage-theme="medium"] {
+  --bg-canvas: #030c1d;
+  --bg-surface: #071936;
+  --bg-surface-elevated: #0d274f;
+  --bg-glass: rgba(6, 22, 48, 0.86);
+  --text-primary: #f0f9ff;
+  --text-secondary: #93c5fd;
+  --text-muted: #60a5fa;
+  --border-subtle: rgba(56, 189, 248, 0.22);
+  --border-strong: rgba(56, 189, 248, 0.45);
+  --accent-primary: #38bdf8;
+  --accent-secondary: #2563eb;
+  --stage-accent: #38bdf8;
+  --stage-accent-soft: rgba(56, 189, 248, 0.18);
+  --stage-glow: rgba(14, 165, 233, 0.34);
+  --stage-glow-secondary: rgba(37, 99, 235, 0.3);
+}
+
+/* Stage 3: Hard — Obsidian steel, burning crimson & ember gold grandmaster arena */
+[data-stage-theme="hard"] {
+  --bg-canvas: #070204;
+  --bg-surface: #12060a;
+  --bg-surface-elevated: #1e0a10;
+  --bg-glass: rgba(18, 6, 10, 0.88);
+  --text-primary: #fff1f2;
+  --text-secondary: #fda4af;
+  --text-muted: #fb7185;
+  --border-subtle: rgba(239, 68, 68, 0.24);
+  --border-strong: rgba(248, 113, 113, 0.48);
+  --accent-primary: #ef4444;
+  --accent-secondary: #f59e0b;
+  --accent-success: #f59e0b;
+  --stage-accent: #ef4444;
+  --stage-accent-soft: rgba(239, 68, 68, 0.2);
+  --stage-glow: rgba(220, 38, 38, 0.34);
+  --stage-glow-secondary: rgba(245, 158, 11, 0.22);
+}
+
+/* Bonus Stage — Imperial platinum & luminous gold finale */
+[data-stage-theme="bonus"] {
+  --bg-canvas: #090703;
+  --bg-surface: #151107;
+  --bg-surface-elevated: #221b0b;
+  --bg-glass: rgba(20, 16, 7, 0.88);
+  --text-primary: #fefce8;
+  --text-secondary: #fde68a;
+  --text-muted: #f59e0b;
+  --border-subtle: rgba(251, 191, 36, 0.24);
+  --border-strong: rgba(251, 191, 36, 0.48);
+  --accent-primary: #fbbf24;
+  --accent-secondary: #f59e0b;
+  --stage-accent: #fbbf24;
+  --stage-accent-soft: rgba(251, 191, 36, 0.2);
+  --stage-glow: rgba(251, 191, 36, 0.3);
+  --stage-glow-secondary: rgba(245, 158, 11, 0.2);
+}
+
+/* Conquest Victory Lounge — Cosmic emerald & royal gold 5-Player Ludo arena */
+[data-stage-theme="victory"] {
+  --bg-canvas: #030a0c;
+  --bg-surface: #08181c;
+  --bg-surface-elevated: #0f2930;
+  --bg-glass: rgba(8, 22, 27, 0.88);
+  --text-primary: #ecfdf5;
+  --text-secondary: #a7f3d0;
+  --text-muted: #34d399;
+  --border-subtle: rgba(16, 185, 129, 0.26);
+  --border-strong: rgba(52, 211, 153, 0.5);
+  --accent-primary: #10b981;
+  --accent-secondary: #fbbf24;
+  --stage-accent: #10b981;
+  --stage-accent-soft: rgba(16, 185, 129, 0.2);
+  --stage-glow: rgba(16, 185, 129, 0.28);
+  --stage-glow-secondary: rgba(251, 191, 36, 0.18);
+}
+
+/* Room Admin Command Lounge — Vibrant cosmic prism glass (violet, magenta, cyan & gold) */
+[data-stage-theme="room-admin"] {
+  --bg-canvas: #090418;
+  --bg-surface: rgba(20, 10, 44, 0.72);
+  --bg-surface-elevated: rgba(31, 15, 66, 0.86);
+  --bg-glass: rgba(18, 9, 40, 0.8);
+  --text-primary: #fdf4ff;
+  --text-secondary: #e2d9f3;
+  --text-muted: #b7a8d6;
+  --border-subtle: rgba(217, 70, 239, 0.24);
+  --border-strong: rgba(34, 211, 238, 0.52);
+  --accent-primary: #22d3ee;
+  --accent-secondary: #f472b6;
+  --accent-success: #34d399;
+  --stage-accent: #e879f9;
+  --stage-accent-soft: rgba(232, 121, 249, 0.18);
+  --stage-glow: rgba(236, 72, 153, 0.28);
+  --stage-glow-secondary: rgba(34, 211, 238, 0.24);
+}

@@ -1,0 +1,35 @@
+{
+  "name": "b2b-event-platform-client",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Brain to Business (B2B) Event Puzzle Platform — React/Vite Frontend",
+  "engines": {
+    "node": ">=24.0.0 <27.0.0"
+  },
+  "scripts": {
+    "dev": "vite",
+    "dev:team": "vite --mode team --port 5173",
+    "dev:admin": "vite --mode admin --port 5174",
+    "dev:room-admin": "vite --mode room_admin --port 5175",
+    "build": "vite build",
+    "build:team": "vite build --mode team --outDir dist-team",
+    "build:admin": "vite build --mode admin --outDir dist-admin",
+    "build:room-admin": "vite build --mode room_admin --outDir dist-room-admin",
+    "build:targets": "npm run build:team && npm run build:admin && npm run build:room-admin",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "@gsap/react": "^2.1.2",
+    "axios": "^1.22.0",
+    "gsap": "^3.15.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "react-router": "^7.18.7",
+    "react-router-dom": "^7.18.7"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-react": "^6.0.0",
+    "vite": "^8.4.2"
+  }
+}

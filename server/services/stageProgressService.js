@@ -1,0 +1,152 @@
+import { Question } from "../models/Question.js";
+import { TeamProgress } from "../models/TeamProgress.js";
+
+export const MAIN_STAGES = ["easy", "medium", "hard"];
+export const ALL_STAGES = ["easy", "medium", "hard", "bonus"];
+
+export const STAGE_PREREQUISITES = {
+  easy: null,
+  medium: "easy",
+  hard: "medium",
+  bonus: "all_main_stages"
+};
+
+/**
+ * Ensures a TeamProgress document exists for a team.
+ */
+export async function getOrCreateTeamProgress(teamId) {
+  let progress = await TeamProgress.findOne({ teamId });
+  if (!progress) {
+    progress = await TeamProgress.create({
+      teamId,
+      stageStatus: {
+        easy: "available",
+        medium: "locked",
+        hard: "locked",
+        bonus: "locked"
+      },
+      completedQuestionIds: [],
+      totalScore: 0
+    });
+  }
+  return progress;
+}
+
+/**
+ * Checks if a specific stage is unlocked for a team.
+ */
+export function isStageUnlocked(progress, stage) {
+  if (!progress?.stageStatus) return false;
+  const status = progress.stageStatus[stage];
+  return status === "available" || status === "completed";
+}
+
+/**
+ * Returns a human-readable lock explanation for a locked stage.
+ */
+export function getStageLockReason(stage) {
+  switch (stage) {
+    case "medium":
+      return "Complete Stage 1 (Easy) before accessing Stage 2 (Medium).";
+    case "hard":
+      return "Complete Stage 2 (Medium) before accessing Stage 3 (Hard).";
+    case "bonus":
+      return "Complete all three main stages (Easy, Medium, and Hard) to unlock the Bonus Stage.";
+    default:
+      return "This stage is currently locked.";
+  }
+}
+
+/**
+ * Determines whether a submission marks a question completed under current modular rules.
+ * Pending Event Rules:
+ * - If validationStatus === "pending_rules" (rules not finalized yet), an attempted submission
+ *   marks the question completed for progression testing.
+ * - If evaluated, requires isCorrect === true.
+ */
+export function shouldMarkQuestionCompleted(evaluation) {
+  if (evaluation.validationStatus === "pending_rules") {
+    return true;
+  }
+  return evaluation.isCorrect === true;
+}
+
+/**
+ * Recomputes stage completion & sequential unlocks on the server.
+ * - Stage 1 (easy) completion unlocks Stage 2 (medium)
+ * - Stage 2 (medium) completion unlocks Stage 3 (hard)
+ * - Completing easy + medium + hard unlocks Bonus (bonus)
+ */
+export async function syncStageProgression(progress) {
+  const publishedQuestions = await Question.find({ status: "published" })
+    .select("_id stage")
+    .lean();
+
+  const completedSet = new Set(progress.completedQuestionIds.map((id) => String(id)));
+
+  const questionsByStage = {
+    easy: [],
+    medium: [],
+    hard: [],
+    bonus: []
+  };
+
+  for (const q of publishedQuestions) {
+    if (questionsByStage[q.stage]) {
+      questionsByStage[q.stage].push(String(q._id));
+    }
+  }
+
+  const isStageComplete = (stage) => {
+    const stageIds = questionsByStage[stage];
+    if (!stageIds || stageIds.length === 0) {
+      return false;
+    }
+    return stageIds.every((id) => completedSet.has(id));
+  };
+
+  const unlockedStages = [];
+
+  // Easy
+  if (isStageComplete("easy")) {
+    progress.stageStatus.easy = "completed";
+    if (progress.stageStatus.medium === "locked") {
+      progress.stageStatus.medium = "available";
+      unlockedStages.push("medium");
+    }
+  } else if (progress.stageStatus.easy === "locked") {
+    progress.stageStatus.easy = "available";
+  }
+
+  // Medium
+  if (progress.stageStatus.easy === "completed" && isStageComplete("medium")) {
+    progress.stageStatus.medium = "completed";
+    if (progress.stageStatus.hard === "locked") {
+      progress.stageStatus.hard = "available";
+      unlockedStages.push("hard");
+    }
+  }
+
+  // Hard
+  if (progress.stageStatus.medium === "completed" && isStageComplete("hard")) {
+    progress.stageStatus.hard = "completed";
+  }
+
+  // Bonus unlocks ONLY after Easy, Medium, and Hard are ALL completed
+  const allMainCompleted =
+    progress.stageStatus.easy === "completed" &&
+    progress.stageStatus.medium === "completed" &&
+    progress.stageStatus.hard === "completed";
+
+  if (allMainCompleted) {
+    if (progress.stageStatus.bonus === "locked") {
+      progress.stageStatus.bonus = "available";
+      unlockedStages.push("bonus");
+    } else if (isStageComplete("bonus")) {
+      progress.stageStatus.bonus = "completed";
+    }
+  }
+
+  await progress.save();
+  return { progress, unlockedStages };
+}

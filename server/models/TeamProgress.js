@@ -1,0 +1,33 @@
+import mongoose from "mongoose";
+
+export const STAGE_STATES = ["locked", "available", "completed"];
+
+const teamProgressSchema = new mongoose.Schema(
+  {
+    teamId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "Team",
+      required: true,
+      unique: true,
+      index: true
+    },
+    stageStatus: {
+      easy: { type: String, enum: STAGE_STATES, default: "available" },
+      medium: { type: String, enum: STAGE_STATES, default: "locked" },
+      hard: { type: String, enum: STAGE_STATES, default: "locked" },
+      bonus: { type: String, enum: STAGE_STATES, default: "locked" }
+    },
+    completedQuestionIds: {
+      type: [mongoose.Schema.Types.ObjectId],
+      ref: "Question",
+      default: []
+    },
+    totalScore: {
+      type: Number,
+      default: 0
+    }
+  },
+  { timestamps: true }
+);
+
+export const TeamProgress = mongoose.model("TeamProgress", teamProgressSchema);

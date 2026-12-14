@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none" role="img" aria-label="B2B Icon">
+  <defs>
+    <linearGradient id="b2b-icon-grad" x1="8" y1="8" x2="56" y2="56" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#22d3ee" />
+      <stop offset="55%" stop-color="#6366f1" />
+      <stop offset="100%" stop-color="#f59e0b" />
+    </linearGradient>
+  </defs>
+  <rect x="4" y="4" width="56" height="56" rx="14" fill="#0b1120" stroke="url(#b2b-icon-grad)" stroke-width="2.5" />
+  <path d="M16 18 L32 13 L48 18" stroke="#22d3ee" stroke-width="1.6" stroke-linecap="round" opacity="0.7" />
+  <circle cx="16" cy="18" r="2.2" fill="#22d3ee" />
+  <circle cx="32" cy="13" r="2.4" fill="#818cf8" />
+  <circle cx="48" cy="18" r="2.2" fill="#f59e0b" />
+  <text x="32" y="41" text-anchor="middle" font-family="Space Grotesk, Inter, system-ui, sans-serif" font-weight="800" font-size="20" letter-spacing="0.5" fill="#f8fafc">B<tspan fill="#22d3ee">2</tspan>B</text>
+  <path d="M18 48 H46" stroke="url(#b2b-icon-grad)" stroke-width="2" stroke-linecap="round" opacity="0.85" />
+</svg>
