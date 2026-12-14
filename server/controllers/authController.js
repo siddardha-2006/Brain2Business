@@ -31,6 +31,7 @@ export async function adminLogin(req, res) {
     logEvent("admin_login", { adminId: String(admin._id), username: admin.username });
 
     return res.json({
+      token,
       account: {
         id: String(admin._id),
         username: admin.username,
@@ -64,6 +65,7 @@ export async function adminLogin(req, res) {
   });
 
   return res.json({
+    token,
     account: {
       id: String(roomAdmin._id),
       username: roomAdmin.username,
@@ -92,6 +94,7 @@ export async function teamLogin(req, res) {
   logEvent("team_login", { teamId: String(team._id), username: team.username });
 
   return res.json({
+    token,
     account: {
       id: String(team._id),
       username: team.username,
@@ -141,6 +144,7 @@ export async function getMe(req, res) {
   }
 
   return res.json({
+    token,
     account: {
       id: String(team._id),
       username: team.username,
