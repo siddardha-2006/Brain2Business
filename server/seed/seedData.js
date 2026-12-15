@@ -603,13 +603,13 @@ function buildSeedQuestions() {
         wrongPenalty:
           item.wrongPenalty !== undefined
             ? item.wrongPenalty
-            : hasOptionSelection
-              ? stage === "medium"
-                ? 100
-                : stage === "hard"
-                  ? 150
+            : stage === "hard"
+              ? 150
+              : hasOptionSelection
+                ? stage === "medium"
+                  ? 100
                   : 50
-              : 0,
+                : 0,
         status: "published"
       };
     });

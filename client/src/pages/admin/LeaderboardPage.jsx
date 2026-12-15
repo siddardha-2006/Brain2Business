@@ -97,8 +97,11 @@ export function LeaderboardPage() {
             {isCompleted ? "Reopen Event" : "Mark Event Completed"}
           </Button>
 
+          <span className="badge badge--available">
+            Ranked by Coins · Wrong Attempts · Level Time
+          </span>
           {scoringStatus === "pending_event_rules" && (
-            <span className="badge badge--warning">Ranking &amp; Tie-Breakers: Pending Event Rules</span>
+            <span className="badge badge--warning">Tie-Breakers Active</span>
           )}
           <Button variant="secondary" size="sm" onClick={() => fetchLeaderboard(selectedRoomId)}>
             Refresh

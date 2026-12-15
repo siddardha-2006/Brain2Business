@@ -1,5 +1,6 @@
 import { Button } from "../common/Button.jsx";
 import { SafeImage } from "../common/SafeImage.jsx";
+import { formatDurationMs } from "../../utils/formatDuration.js";
 
 export function TeamTable({
   teams,
@@ -76,12 +77,26 @@ export function TeamTable({
               <td style={{ color: "var(--text-secondary)", fontSize: "0.85rem" }}>
                 {(team.members || []).join(", ")}
               </td>
-              <td style={{ fontSize: "0.83rem" }}>
+              <td style={{ fontSize: "0.82rem" }}>
                 {team.progress ? (
-                  <span>
-                    Score: <strong className="mono">{team.progress.totalScore}</strong> · Done:{" "}
-                    {team.progress.completedQuestionCount}
-                  </span>
+                  <div style={{ display: "flex", flexDirection: "column", gap: "0.18rem" }}>
+                    <span>
+                      <strong className="mono">{team.progress.totalScore}</strong> Coins · Done:{" "}
+                      <strong className="mono">{team.progress.completedQuestionCount}</strong>
+                    </span>
+                    <span style={{ color: "var(--text-secondary)", fontSize: "0.76rem" }}>
+                      Wrong:{" "}
+                      <strong className="mono" style={{ color: (team.progress.totalWrongAttempts || 0) > 0 ? "#fb7185" : "#34d399" }}>
+                        {team.progress.totalWrongAttempts ?? 0}
+                      </strong>{" "}
+                      · Time:{" "}
+                      <strong className="mono">
+                        {team.progress.totalSolveTimeMs > 0
+                          ? formatDurationMs(team.progress.totalSolveTimeMs)
+                          : "—"}
+                      </strong>
+                    </span>
+                  </div>
                 ) : (
                   <span style={{ color: "var(--text-muted)" }}>Not started</span>
                 )}
@@ -97,7 +112,7 @@ export function TeamTable({
                     Edit
                   </Button>
                   <Button variant="secondary" size="sm" onClick={() => onInspectProgress(team)}>
-                    Progress
+                    Team Info
                   </Button>
                   <Button variant="secondary" size="sm" onClick={() => onResetPassword(team)}>
                     Reset PW

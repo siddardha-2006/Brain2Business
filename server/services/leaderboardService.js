@@ -1,25 +1,45 @@
 import { Team } from "../models/Team.js";
 import { TeamProgress } from "../models/TeamProgress.js";
+import { Question } from "../models/Question.js";
+import { Submission } from "../models/Submission.js";
+import { computeStageTimingStats, sortLeaderboardRows } from "../utils/teamAnalytics.js";
 
 /**
  * Modular Leaderboard & Ranking Service
+ * Evaluates rankings based on:
+ * 1. Total Coins (reflects question rewards minus wrong-attempt penalties)
+ * 2. Completed Stages
+ * 3. Completed Questions
+ * 4. Fewer Wrong Attempts
+ * 5. Faster Total Solve Time across completed stages
  * Supports combined all-rooms ranking (default) or per-room ranking (`roomId`).
  */
 export async function getAdminLeaderboard({ roomId } = {}) {
   const teamFilter = roomId ? { roomId } : {};
 
-  const [teams, progresses] = await Promise.all([
+  const [teams, progresses, publishedQuestions, submissions] = await Promise.all([
     Team.find(teamFilter)
       .select("name members logoUrl username roomId isActive createdAt")
       .populate("roomId", "name code")
       .lean(),
-    TeamProgress.find().lean()
+    TeamProgress.find().lean(),
+    Question.find({ status: "published" }).select("_id stage").lean(),
+    Submission.find().select("teamId questionId isCorrect submittedAt").lean()
   ]);
 
   const progressMap = new Map(progresses.map((p) => [String(p.teamId), p]));
+  const questionStageMap = new Map(publishedQuestions.map((q) => [String(q._id), q.stage]));
+  const subsByTeam = new Map();
+
+  for (const sub of submissions) {
+    const tId = String(sub.teamId);
+    if (!subsByTeam.has(tId)) subsByTeam.set(tId, []);
+    subsByTeam.get(tId).push(sub);
+  }
 
   const rows = teams.map((team) => {
     const progress = progressMap.get(String(team._id));
+    const teamSubs = subsByTeam.get(String(team._id)) || [];
     const stageStatus = progress?.stageStatus || {
       easy: "available",
       medium: "locked",
@@ -32,6 +52,12 @@ export async function getAdminLeaderboard({ roomId } = {}) {
     ).length;
 
     const completedQuestionsCount = progress?.completedQuestionIds?.length || 0;
+    const totalWrongAttempts = teamSubs.filter((s) => s.isCorrect === false).length;
+    const { stageTimings, totalSolveTimeMs } = computeStageTimingStats(
+      progress,
+      teamSubs,
+      questionStageMap
+    );
 
     return {
       teamId: team._id,
@@ -44,6 +70,9 @@ export async function getAdminLeaderboard({ roomId } = {}) {
       roomCode: team.roomId?.code || "",
       isActive: team.isActive,
       totalScore: progress?.totalScore ?? 0,
+      totalWrongAttempts,
+      totalSolveTimeMs,
+      stageTimings,
       stageStatus,
       completedStagesCount,
       completedQuestionsCount,
@@ -51,18 +80,9 @@ export async function getAdminLeaderboard({ roomId } = {}) {
     };
   });
 
-  rows.sort((a, b) => {
-    if (b.totalScore !== a.totalScore) return b.totalScore - a.totalScore;
-    if (b.completedStagesCount !== a.completedStagesCount) {
-      return b.completedStagesCount - a.completedStagesCount;
-    }
-    if (b.completedQuestionsCount !== a.completedQuestionsCount) {
-      return b.completedQuestionsCount - a.completedQuestionsCount;
-    }
-    return new Date(a.updatedAt).getTime() - new Date(b.updatedAt).getTime();
-  });
+  const sorted = sortLeaderboardRows(rows);
 
-  return rows.map((row, index) => ({
+  return sorted.map((row, index) => ({
     rank: index + 1,
     ...row
   }));

@@ -5,6 +5,7 @@ import { Loader } from "../../components/common/Loader.jsx";
 import { Modal } from "../../components/common/Modal.jsx";
 import { TeamForm } from "../../components/admin/TeamForm.jsx";
 import { TeamTable } from "../../components/admin/TeamTable.jsx";
+import { formatDurationMs } from "../../utils/formatDuration.js";
 
 export function TeamsPage() {
   const [teams, setTeams] = useState([]);
@@ -18,6 +19,7 @@ export function TeamsPage() {
   const [resetModalTeam, setResetModalTeam] = useState(null);
   const [newPassword, setNewPassword] = useState("");
   const [progressModalData, setProgressModalData] = useState(null);
+  const [stageFilter, setStageFilter] = useState("all");
 
   const fetchTeams = async () => {
     try {
@@ -90,6 +92,7 @@ export function TeamsPage() {
 
   const handleInspectProgress = async (team) => {
     try {
+      setStageFilter("all");
       const { data } = await api.get(`/admin/teams/${team._id}/progress`);
       setProgressModalData(data);
     } catch (err) {
@@ -179,58 +182,142 @@ export function TeamsPage() {
 
       <Modal
         open={Boolean(progressModalData)}
-        title={`Team Progress: ${progressModalData?.team?.name || ""}`}
+        title={`Team Info: ${progressModalData?.team?.name || ""}`}
+        maxWidth={880}
         onClose={() => setProgressModalData(null)}
       >
         {progressModalData && (
-          <div style={{ display: "flex", flexDirection: "column", gap: "1rem" }}>
-            <div>
-              <strong>Total Coins:</strong>{" "}
-              <span className="mono" style={{ fontWeight: 700, color: "#fbbf24" }}>
-                {progressModalData.progress?.totalScore ?? 0} Coins
-              </span>
+          <div style={{ display: "flex", flexDirection: "column", gap: "1.15rem" }}>
+            {/* Top Summary Metrics */}
+            <div className="grid grid--3" style={{ gap: "0.75rem" }}>
+              <div className="card" style={{ padding: "0.85rem 1rem" }}>
+                <div style={{ fontSize: "0.76rem", color: "var(--text-secondary)" }}>Total Coins Earned</div>
+                <div className="mono" style={{ fontSize: "1.35rem", fontWeight: 700, color: "#fbbf24", marginTop: "0.2rem" }}>
+                  {progressModalData.progress?.totalScore ?? 0} Coins
+                </div>
+              </div>
+              <div className="card" style={{ padding: "0.85rem 1rem" }}>
+                <div style={{ fontSize: "0.76rem", color: "var(--text-secondary)" }}>Total Wrong Attempts</div>
+                <div className="mono" style={{ fontSize: "1.35rem", fontWeight: 700, color: "#fb7185", marginTop: "0.2rem" }}>
+                  {progressModalData.totalWrongAttempts ?? 0}
+                </div>
+              </div>
+              <div className="card" style={{ padding: "0.85rem 1rem" }}>
+                <div style={{ fontSize: "0.76rem", color: "var(--text-secondary)" }}>Total Level Solve Time</div>
+                <div className="mono" style={{ fontSize: "1.35rem", fontWeight: 700, color: "#34d399", marginTop: "0.2rem" }}>
+                  {progressModalData.totalSolveTimeMs > 0
+                    ? formatDurationMs(progressModalData.totalSolveTimeMs)
+                    : "—"}
+                </div>
+              </div>
             </div>
-            <div style={{ display: "flex", gap: "0.4rem", flexWrap: "wrap" }}>
-              {["easy", "medium", "hard", "bonus"].map((st) => (
-                <span key={st} className="badge">
-                  {st}: {progressModalData.progress?.stageStatus?.[st] || "locked"}
-                </span>
-              ))}
-            </div>
+
+            {/* Per-Level Solve Time Breakdown */}
             <div>
-              <h4 style={{ fontSize: "0.95rem", marginBottom: "0.5rem" }}>
-                Recent Submissions ({progressModalData.submissions?.length || 0})
-              </h4>
-              {progressModalData.submissions?.length ? (
-                <div style={{ display: "grid", gap: "0.45rem" }}>
-                  {progressModalData.submissions.map((sub) => (
+              <h4 style={{ fontSize: "0.92rem", marginBottom: "0.5rem" }}>Time Taken Per Level</h4>
+              <div className="grid grid--4" style={{ gap: "0.65rem" }}>
+                {["easy", "medium", "hard", "bonus"].map((st) => {
+                  const info = progressModalData.stageTimings?.[st] || {};
+                  const status = info.status || progressModalData.progress?.stageStatus?.[st] || "locked";
+                  return (
                     <div
-                      key={sub._id}
+                      key={st}
                       style={{
-                        padding: "0.6rem 0.75rem",
-                        borderRadius: "10px",
+                        padding: "0.7rem 0.85rem",
+                        borderRadius: "12px",
                         border: "1px solid var(--border-subtle)",
-                        fontSize: "0.84rem"
+                        background: "rgba(255, 255, 255, 0.03)",
+                        display: "flex",
+                        flexDirection: "column",
+                        gap: "0.25rem"
                       }}
                     >
-                      <strong>{sub.questionId?.title || sub.questionId?.stage || "Question"}</strong>:{" "}
-                      <span className="mono">
-                        {Array.isArray(sub.submittedAnswer)
-                          ? sub.submittedAnswer.join(" | ")
-                          : String(sub.submittedAnswer)}
-                      </span>{" "}
-                      <span style={{ color: "var(--text-muted)" }}>
-                        ({sub.validationStatus}
-                        {sub.awardedScore ? ` · +${sub.awardedScore} Coins` : ""})
-                      </span>
+                      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "0.35rem" }}>
+                        <strong style={{ textTransform: "capitalize", fontSize: "0.86rem" }}>{st}</strong>
+                        <span
+                          className={`badge ${
+                            status === "completed"
+                              ? "badge--completed"
+                              : status === "available"
+                                ? "badge--available"
+                                : "badge--locked"
+                          }`}
+                          style={{ fontSize: "0.68rem", padding: "0.12rem 0.45rem" }}
+                        >
+                          {status}
+                        </span>
+                      </div>
+                      <div className="mono" style={{ fontSize: "1rem", fontWeight: 700, color: info.durationMs !== null && info.durationMs !== undefined ? "var(--accent-primary)" : "var(--text-muted)" }}>
+                        {info.durationMs !== null && info.durationMs !== undefined
+                          ? formatDurationMs(info.durationMs)
+                          : status === "available" && info.startedAt
+                            ? "Solving..."
+                            : "—"}
+                      </div>
                     </div>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Per-Question Wrong Attempts & Coins */}
+            <div>
+              <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "0.75rem", flexWrap: "wrap", marginBottom: "0.55rem" }}>
+                <h4 style={{ fontSize: "0.92rem", margin: 0 }}>
+                  Per-Question Wrong Attempts &amp; Coins
+                </h4>
+                <div style={{ display: "flex", gap: "0.35rem", flexWrap: "wrap" }}>
+                  {["all", "easy", "medium", "hard", "bonus"].map((st) => (
+                    <Button
+                      key={st}
+                      variant={stageFilter === st ? "primary" : "secondary"}
+                      size="sm"
+                      onClick={() => setStageFilter(st)}
+                    >
+                      {st === "all" ? "All" : st.charAt(0).toUpperCase() + st.slice(1)}
+                    </Button>
                   ))}
                 </div>
-              ) : (
-                <p style={{ margin: 0, color: "var(--text-muted)", fontSize: "0.86rem" }}>
-                  No submissions recorded yet.
-                </p>
-              )}
+              </div>
+
+              <div className="table-wrap" style={{ maxHeight: 320, overflowY: "auto", border: "1px solid var(--border-subtle)", borderRadius: 12 }}>
+                <table className="table">
+                  <thead>
+                    <tr>
+                      <th>Stage</th>
+                      <th>#</th>
+                      <th>Question</th>
+                      <th>Status</th>
+                      <th>Wrong Attempts</th>
+                      <th>Coins Earned</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {(progressModalData.questionBreakdown || [])
+                      .filter((q) => stageFilter === "all" || q.stage === stageFilter)
+                      .map((q) => (
+                        <tr key={q.questionId}>
+                          <td style={{ textTransform: "capitalize" }}>
+                            <span className="badge">{q.stage}</span>
+                          </td>
+                          <td className="mono">{q.order}</td>
+                          <td style={{ fontSize: "0.84rem" }}>{q.title}</td>
+                          <td>
+                            <span className={`badge ${q.isSolved ? "badge--completed" : "badge--locked"}`}>
+                              {q.isSolved ? "Solved" : "Unsolved"}
+                            </span>
+                          </td>
+                          <td className="mono" style={{ fontWeight: 700, color: q.wrongAttempts > 0 ? "#fb7185" : "var(--text-secondary)" }}>
+                            {q.wrongAttempts}
+                          </td>
+                          <td className="mono" style={{ fontWeight: 700, color: q.coinsEarned > 0 ? "#34d399" : "var(--text-muted)" }}>
+                            {q.coinsEarned}{q.maxCoins > 0 ? ` / ${q.maxCoins}` : ""}
+                          </td>
+                        </tr>
+                      ))}
+                  </tbody>
+                </table>
+              </div>
             </div>
           </div>
         )}

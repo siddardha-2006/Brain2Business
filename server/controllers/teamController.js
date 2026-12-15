@@ -2,8 +2,13 @@ import bcrypt from "bcrypt";
 import { Team } from "../models/Team.js";
 import { Room } from "../models/Room.js";
 import { TeamProgress } from "../models/TeamProgress.js";
+import { Question } from "../models/Question.js";
 import { Submission } from "../models/Submission.js";
 import { getOrCreateTeamProgress } from "../services/stageProgressService.js";
+import {
+  buildTeamQuestionBreakdown,
+  computeStageTimingStats
+} from "../utils/teamAnalytics.js";
 import { validateAndNormalizeImageUrl } from "../utils/urlValidator.js";
 import { logEvent } from "../utils/logger.js";
 
@@ -69,26 +74,47 @@ export async function createTeam(req, res) {
 
 export async function listTeams(req, res) {
   const filter = req.query.roomId ? { roomId: req.query.roomId } : {};
-  const [teams, progresses] = await Promise.all([
+  const [teams, progresses, publishedQuestions, submissions] = await Promise.all([
     Team.find(filter)
       .select("-passwordHash")
       .populate("roomId", "name code capacity")
       .sort({ createdAt: -1 })
       .lean(),
-    TeamProgress.find().lean()
+    TeamProgress.find().lean(),
+    Question.find({ status: "published" }).select("_id stage").lean(),
+    Submission.find().select("teamId questionId isCorrect submittedAt").lean()
   ]);
 
   const progressMap = new Map(progresses.map((p) => [String(p.teamId), p]));
+  const questionStageMap = new Map(publishedQuestions.map((q) => [String(q._id), q.stage]));
+  const subsByTeam = new Map();
+
+  for (const sub of submissions) {
+    const tId = String(sub.teamId);
+    if (!subsByTeam.has(tId)) subsByTeam.set(tId, []);
+    subsByTeam.get(tId).push(sub);
+  }
 
   const enriched = teams.map((team) => {
     const progress = progressMap.get(String(team._id));
+    const teamSubs = subsByTeam.get(String(team._id)) || [];
+    const totalWrongAttempts = teamSubs.filter((s) => s.isCorrect === false).length;
+    const { stageTimings, totalSolveTimeMs } = computeStageTimingStats(
+      progress,
+      teamSubs,
+      questionStageMap
+    );
+
     return {
       ...team,
       progress: progress
         ? {
             stageStatus: progress.stageStatus,
             completedQuestionCount: progress.completedQuestionIds?.length || 0,
-            totalScore: progress.totalScore
+            totalScore: progress.totalScore,
+            totalWrongAttempts,
+            totalSolveTimeMs,
+            stageTimings
           }
         : null
     };
@@ -201,19 +227,45 @@ export async function resetTeamPassword(req, res) {
 }
 
 export async function getTeamProgressForAdmin(req, res) {
-  const team = await Team.findById(req.params.id).select("-passwordHash").lean();
+  const team = await Team.findById(req.params.id)
+    .select("-passwordHash")
+    .populate("roomId", "name code")
+    .lean();
   if (!team) {
     return res.status(404).json({ message: "Team not found." });
   }
 
-  const [progress, submissions] = await Promise.all([
+  const [progress, publishedQuestions, allSubmissions] = await Promise.all([
     getOrCreateTeamProgress(team._id),
+    Question.find({ status: "published" })
+      .select("+answerConfig")
+      .sort({ stage: 1, order: 1, createdAt: 1 })
+      .lean(),
     Submission.find({ teamId: team._id })
       .populate("questionId", "title stage order")
       .sort({ submittedAt: -1 })
-      .limit(50)
       .lean()
   ]);
 
-  return res.json({ team, progress, submissions });
+  const questionStageMap = new Map(publishedQuestions.map((q) => [String(q._id), q.stage]));
+  const { stageTimings, totalSolveTimeMs } = computeStageTimingStats(
+    progress,
+    allSubmissions,
+    questionStageMap
+  );
+  const { questionBreakdown, totalWrongAttempts } = buildTeamQuestionBreakdown(
+    publishedQuestions,
+    progress,
+    allSubmissions
+  );
+
+  return res.json({
+    team,
+    progress,
+    stageTimings,
+    totalSolveTimeMs,
+    totalWrongAttempts,
+    questionBreakdown,
+    submissions: allSubmissions.slice(0, 50)
+  });
 }

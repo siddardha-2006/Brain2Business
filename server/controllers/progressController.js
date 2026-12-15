@@ -168,6 +168,16 @@ export async function getStageQuestions(req, res) {
     });
   }
 
+  if (!progress.stageTimings?.[stage]?.startedAt) {
+    progress.stageTimings = progress.stageTimings || {};
+    progress.stageTimings[stage] = {
+      ...(progress.stageTimings[stage]?.toObject?.() || progress.stageTimings[stage] || {}),
+      startedAt: new Date(),
+      completedAt: progress.stageTimings[stage]?.completedAt || null
+    };
+    await progress.save();
+  }
+
   const rawQuestions = await Question.find({ stage, status: "published" })
     .select("+answerConfig")
     .sort({ order: 1, createdAt: 1 })
@@ -226,6 +236,15 @@ export async function getSingleTeamQuestion(req, res) {
     });
   }
 
+  if (!progress.stageTimings?.[question.stage]?.startedAt) {
+    progress.stageTimings = progress.stageTimings || {};
+    progress.stageTimings[question.stage] = {
+      ...(progress.stageTimings[question.stage]?.toObject?.() || progress.stageTimings[question.stage] || {}),
+      startedAt: new Date(),
+      completedAt: progress.stageTimings[question.stage]?.completedAt || null
+    };
+  }
+
   const completedSet = new Set(progress.completedQuestionIds.map((id) => String(id)));
   return res.json({
     question: sanitizeQuestionForTeam(question, completedSet)
@@ -253,6 +272,15 @@ export async function submitTeamAnswer(req, res) {
       locked: true,
       stage: question.stage
     });
+  }
+
+  if (!progress.stageTimings?.[question.stage]?.startedAt) {
+    progress.stageTimings = progress.stageTimings || {};
+    progress.stageTimings[question.stage] = {
+      ...(progress.stageTimings[question.stage]?.toObject?.() || progress.stageTimings[question.stage] || {}),
+      startedAt: new Date(),
+      completedAt: progress.stageTimings[question.stage]?.completedAt || null
+    };
   }
 
   const qIdStr = String(question._id);

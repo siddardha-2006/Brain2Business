@@ -106,10 +106,33 @@ export async function syncStageProgression(progress) {
   };
 
   const unlockedStages = [];
+  const now = new Date();
+  if (!progress.stageTimings) {
+    progress.stageTimings = {
+      easy: { startedAt: null, completedAt: null },
+      medium: { startedAt: null, completedAt: null },
+      hard: { startedAt: null, completedAt: null },
+      bonus: { startedAt: null, completedAt: null }
+    };
+  }
+
+  const markStageCompleted = (stage) => {
+    progress.stageStatus[stage] = "completed";
+    if (!progress.stageTimings[stage]) {
+      progress.stageTimings[stage] = { startedAt: now, completedAt: now };
+    } else {
+      if (!progress.stageTimings[stage].startedAt) {
+        progress.stageTimings[stage].startedAt = now;
+      }
+      if (!progress.stageTimings[stage].completedAt) {
+        progress.stageTimings[stage].completedAt = now;
+      }
+    }
+  };
 
   // Easy
   if (isStageComplete("easy")) {
-    progress.stageStatus.easy = "completed";
+    markStageCompleted("easy");
     if (progress.stageStatus.medium === "locked") {
       progress.stageStatus.medium = "available";
       unlockedStages.push("medium");
@@ -120,7 +143,7 @@ export async function syncStageProgression(progress) {
 
   // Medium
   if (progress.stageStatus.easy === "completed" && isStageComplete("medium")) {
-    progress.stageStatus.medium = "completed";
+    markStageCompleted("medium");
     if (progress.stageStatus.hard === "locked") {
       progress.stageStatus.hard = "available";
       unlockedStages.push("hard");
@@ -129,7 +152,7 @@ export async function syncStageProgression(progress) {
 
   // Hard
   if (progress.stageStatus.medium === "completed" && isStageComplete("hard")) {
-    progress.stageStatus.hard = "completed";
+    markStageCompleted("hard");
   }
 
   // Bonus unlocks ONLY after Easy, Medium, and Hard are ALL completed
@@ -143,7 +166,7 @@ export async function syncStageProgression(progress) {
       progress.stageStatus.bonus = "available";
       unlockedStages.push("bonus");
     } else if (isStageComplete("bonus")) {
-      progress.stageStatus.bonus = "completed";
+      markStageCompleted("bonus");
     }
   }
 

@@ -17,6 +17,24 @@ const teamProgressSchema = new mongoose.Schema(
       hard: { type: String, enum: STAGE_STATES, default: "locked" },
       bonus: { type: String, enum: STAGE_STATES, default: "locked" }
     },
+    stageTimings: {
+      easy: {
+        startedAt: { type: Date, default: null },
+        completedAt: { type: Date, default: null }
+      },
+      medium: {
+        startedAt: { type: Date, default: null },
+        completedAt: { type: Date, default: null }
+      },
+      hard: {
+        startedAt: { type: Date, default: null },
+        completedAt: { type: Date, default: null }
+      },
+      bonus: {
+        startedAt: { type: Date, default: null },
+        completedAt: { type: Date, default: null }
+      }
+    },
     completedQuestionIds: {
       type: [mongoose.Schema.Types.ObjectId],
       ref: "Question",

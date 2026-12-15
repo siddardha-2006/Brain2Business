@@ -8,6 +8,11 @@ import {
   shouldMarkQuestionCompleted
 } from "../services/stageProgressService.js";
 import { shuffleQuestionsForTeam } from "../utils/questionShuffle.js";
+import {
+  buildTeamQuestionBreakdown,
+  computeStageTimingStats,
+  sortLeaderboardRows
+} from "../utils/teamAnalytics.js";
 
 test("urlValidator accepts empty URLs and valid HTTPS URLs", () => {
   assert.deepEqual(validateAndNormalizeImageUrl(""), {
@@ -264,6 +269,37 @@ test("answerValidationService evaluates modular text, numeric, and mcq strategie
   });
   assert.equal(hardMatchOkAfter1Wrong.isCorrect, true);
   assert.equal(hardMatchOkAfter1Wrong.awardedScore, 1350);
+
+  // Hard non-option fill_blank / text questions also start at 1500 and lose 150 per wrong answer
+  const hardBlankWrong1 = evaluateAnswer({
+    question: {
+      stage: "hard",
+      answerType: "fill_blank",
+      wrongPenalty: 0, // even if an earlier DB record had 0, Hard applies -150 per wrong answer
+      answerConfig: {
+        blanks: [{ label: "a", acceptedAnswers: ["500000"] }]
+      }
+    },
+    submittedAnswer: ["400000"],
+    priorWrongAttempts: 0
+  });
+  assert.equal(hardBlankWrong1.isCorrect, false);
+  assert.equal(hardBlankWrong1.wrongPenaltyCoins, 150);
+  assert.equal(hardBlankWrong1.remainingCoins, 1350);
+
+  const hardBlankOkAfter2Wrong = evaluateAnswer({
+    question: {
+      stage: "hard",
+      answerType: "fill_blank",
+      answerConfig: {
+        blanks: [{ label: "a", acceptedAnswers: ["500000"] }]
+      }
+    },
+    submittedAnswer: ["500000"],
+    priorWrongAttempts: 2
+  });
+  assert.equal(hardBlankOkAfter2Wrong.isCorrect, true);
+  assert.equal(hardBlankOkAfter2Wrong.awardedScore, 1200);
 });
 
 test("urlValidator accepts safe local /assets/ logo paths", () => {
@@ -307,4 +343,58 @@ test("shuffleQuestionsForTeam preserves exact questions and shuffles determinist
   // Different teams and different stages receive distinct shuffled orders
   assert.notDeepEqual(teamA1, teamB);
   assert.notDeepEqual(teamA1, teamAMed);
+});
+
+test("teamAnalytics computes per-question wrong attempts, coins, stage durations, and leaderboard ranking", () => {
+  const questions = [
+    { _id: "q1", stage: "easy", order: 1, title: "Q1", answerType: "mcq", points: 500, wrongPenalty: 50 },
+    { _id: "q2", stage: "hard", order: 1, title: "Q2", answerType: "fill_blank", points: 1500, wrongPenalty: 150 }
+  ];
+  const progress = {
+    completedQuestionIds: ["q1", "q2"],
+    stageStatus: { easy: "completed", medium: "locked", hard: "completed", bonus: "locked" },
+    stageTimings: {
+      easy: { startedAt: "2026-12-15T10:00:00.000Z", completedAt: "2026-12-15T10:03:00.000Z" },
+      hard: { startedAt: "2026-12-15T10:05:00.000Z", completedAt: "2026-12-15T10:10:00.000Z" }
+    }
+  };
+  const submissions = [
+    { questionId: "q1", isCorrect: false, awardedScore: 0, submittedAt: "2026-12-15T10:01:00.000Z" },
+    { questionId: "q1", isCorrect: true, awardedScore: 450, submittedAt: "2026-12-15T10:03:00.000Z" },
+    { questionId: "q2", isCorrect: false, awardedScore: 0, submittedAt: "2026-12-15T10:06:00.000Z" },
+    { questionId: "q2", isCorrect: false, awardedScore: 0, submittedAt: "2026-12-15T10:07:00.000Z" },
+    { questionId: "q2", isCorrect: true, awardedScore: 1200, submittedAt: "2026-12-15T10:10:00.000Z" }
+  ];
+
+  const { questionBreakdown, totalWrongAttempts } = buildTeamQuestionBreakdown(
+    questions,
+    progress,
+    submissions
+  );
+  assert.equal(totalWrongAttempts, 3);
+  assert.equal(questionBreakdown[0].wrongAttempts, 1);
+  assert.equal(questionBreakdown[0].coinsEarned, 450);
+  assert.equal(questionBreakdown[1].wrongAttempts, 2);
+  assert.equal(questionBreakdown[1].coinsEarned, 1200);
+
+  const { stageTimings, totalSolveTimeMs } = computeStageTimingStats(
+    progress,
+    submissions,
+    new Map([["q1", "easy"], ["q2", "hard"]])
+  );
+  assert.equal(stageTimings.easy.durationMs, 180000);
+  assert.equal(stageTimings.hard.durationMs, 300000);
+  assert.equal(totalSolveTimeMs, 480000);
+
+  // Leaderboard evaluation: Coins -> Stages -> Qs -> Fewer Wrong Attempts -> Faster Solve Time
+  const ranked = sortLeaderboardRows([
+    { name: "TieSlow", totalScore: 1500, completedStagesCount: 2, completedQuestionsCount: 5, totalWrongAttempts: 2, totalSolveTimeMs: 420000, updatedAt: "2026-12-15T10:10:00Z" },
+    { name: "TieMoreWrong", totalScore: 1500, completedStagesCount: 2, completedQuestionsCount: 5, totalWrongAttempts: 4, totalSolveTimeMs: 200000, updatedAt: "2026-12-15T10:05:00Z" },
+    { name: "TieFastest", totalScore: 1500, completedStagesCount: 2, completedQuestionsCount: 5, totalWrongAttempts: 2, totalSolveTimeMs: 310000, updatedAt: "2026-12-15T10:12:00Z" },
+    { name: "TopCoins", totalScore: 2000, completedStagesCount: 2, completedQuestionsCount: 5, totalWrongAttempts: 5, totalSolveTimeMs: 600000, updatedAt: "2026-12-15T10:15:00Z" }
+  ]);
+  assert.deepEqual(
+    ranked.map((r) => r.name),
+    ["TopCoins", "TieFastest", "TieSlow", "TieMoreWrong"]
+  );
 });

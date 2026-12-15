@@ -4,7 +4,7 @@ import { useGSAP } from "@gsap/react";
 import { usePrefersReducedMotion } from "../../hooks/usePrefersReducedMotion.js";
 import { Button } from "./Button.jsx";
 
-export function Modal({ open, closing = false, title, onClose, children }) {
+export function Modal({ open, closing = false, title, maxWidth, onClose, children }) {
   const backdropRef = useRef(null);
   const cardRef = useRef(null);
   const reducedMotion = usePrefersReducedMotion();
@@ -69,7 +69,7 @@ export function Modal({ open, closing = false, title, onClose, children }) {
         if (!closing && e.target === e.currentTarget) onClose?.();
       }}
     >
-      <div className="modal-card" ref={cardRef}>
+      <div className="modal-card" ref={cardRef} style={maxWidth ? { maxWidth } : undefined}>
         <div
           style={{
             display: "flex",

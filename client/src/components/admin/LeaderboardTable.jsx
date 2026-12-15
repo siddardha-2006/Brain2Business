@@ -1,4 +1,5 @@
 import { SafeImage } from "../common/SafeImage.jsx";
+import { formatDurationMs } from "../../utils/formatDuration.js";
 
 const RANK_AVATAR_GRADIENTS = [
   "linear-gradient(135deg, #f59e0b, #fbbf24)",
@@ -111,6 +112,20 @@ export function LeaderboardTable({ rows = [] }) {
                 </span>
                 <span className="mono" style={{ fontSize: "0.72rem", color: "var(--text-secondary)" }}>
                   {row.completedQuestionsCount} Qs
+                </span>
+              </div>
+              <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", fontSize: "0.7rem", color: "var(--text-secondary)" }}>
+                <span>
+                  Wrong:{" "}
+                  <strong className="mono" style={{ color: (row.totalWrongAttempts || 0) > 0 ? "#fb7185" : "#34d399" }}>
+                    {row.totalWrongAttempts ?? 0}
+                  </strong>
+                </span>
+                <span>
+                  Time:{" "}
+                  <strong className="mono">
+                    {row.totalSolveTimeMs > 0 ? formatDurationMs(row.totalSolveTimeMs) : "—"}
+                  </strong>
                 </span>
               </div>
               <div className="lb-card__bar">
