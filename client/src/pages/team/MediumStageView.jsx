@@ -120,6 +120,22 @@ export function MediumStageView() {
     setPhase("closing");
   }, [phase, reducedMotion]);
 
+  const portalTimerRef = useRef(null);
+
+  useEffect(() => {
+    return () => {
+      if (portalTimerRef.current) clearTimeout(portalTimerRef.current);
+    };
+  }, []);
+
+  const openMapPortal = useCallback(() => {
+    if (outletCtx?.navigateWithPortal) {
+      outletCtx.navigateWithPortal("/team/dashboard", "map");
+    } else {
+      navigate("/team/dashboard");
+    }
+  }, [outletCtx, navigate]);
+
   const handleCloseComplete = useCallback(() => {
     setSelectedIndex(null);
     setPendingIndex(null);
@@ -161,7 +177,13 @@ export function MediumStageView() {
       );
 
       if (Array.isArray(data.unlockedStages) && data.unlockedStages.length > 0) {
-        setUnlockedStage(data.unlockedStages[0]);
+        if (portalTimerRef.current) clearTimeout(portalTimerRef.current);
+        portalTimerRef.current = setTimeout(() => {
+          handleCloseQuestion();
+          portalTimerRef.current = setTimeout(() => {
+            openMapPortal();
+          }, 580);
+        }, 820);
       }
 
       outletCtx?.refreshProgress?.();
@@ -169,7 +191,10 @@ export function MediumStageView() {
       setFeedback({
         type: "success",
         isCorrect: data.submission?.isCorrect,
-        message: data.submission?.feedback || "Answer submitted."
+        message:
+          Array.isArray(data.unlockedStages) && data.unlockedStages.length > 0
+            ? "Rubik's Cube solved! Opening Portal to the Level Map..."
+            : data.submission?.feedback || "Answer submitted."
       });
     } catch (err) {
       setFeedback({
@@ -312,19 +337,11 @@ export function MediumStageView() {
               </Button>
               <Button
                 onClick={() => {
-                  const nextStage = unlockedStage;
-                  const target = STAGE_META[nextStage]?.route;
                   setUnlockedStage(null);
-                  if (target) {
-                    if (outletCtx?.navigateWithPortal) {
-                      outletCtx.navigateWithPortal(target, nextStage);
-                    } else {
-                      navigate(target);
-                    }
-                  }
+                  openMapPortal();
                 }}
               >
-                Enter {STAGE_META[unlockedStage]?.label}
+                Open Level Map
               </Button>
             </div>
           </div>

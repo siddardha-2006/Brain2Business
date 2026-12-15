@@ -6,18 +6,101 @@ import { WaterBackdrop } from "../components/common/WaterBackdrop.jsx";
 import { ChessEmberBackdrop } from "../components/common/ChessEmberBackdrop.jsx";
 import { GoldCoinsBackdrop } from "../components/common/GoldCoinsBackdrop.jsx";
 import { VictoryBackdrop } from "../components/common/VictoryBackdrop.jsx";
+import { ExpeditionMapBackdrop } from "../components/common/ExpeditionMapBackdrop.jsx";
 import { DimensionPortal } from "../components/common/DimensionPortal.jsx";
 import { B2BLogo } from "../components/branding/B2BLogo.jsx";
 import { SafeImage } from "../components/common/SafeImage.jsx";
-import { Button } from "../components/common/Button.jsx";
 import { useAuth } from "../context/AuthContext.jsx";
 import { api } from "../services/api.js";
-import { STAGE_LIST, STAGE_META } from "../utils/stageMeta.js";
+import { STAGE_META } from "../utils/stageMeta.js";
 
 function detectStageTheme(pathname) {
   if (/\/team\/victory/i.test(pathname)) return "victory";
   const match = pathname.match(/\/team\/stage\/(easy|medium|hard|bonus)/i);
-  return match ? match[1].toLowerCase() : "easy";
+  if (match) return match[1].toLowerCase();
+  return "map";
+}
+
+function CurrentLevelIcon({ stageTheme }) {
+  const labelMap = {
+    map: "Expedition Map",
+    easy: "Level 1 · Easy",
+    medium: "Level 2 · Medium",
+    hard: "Level 3 · Hard",
+    bonus: "Bonus Vault",
+    victory: "Summit Ludo"
+  };
+
+  const renderGlyph = () => {
+    switch (stageTheme) {
+      case "easy":
+        return (
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M19.439 7.85c-.049.322.059.648.289.878l1.568 1.568c.47.47.706 1.087.706 1.704s-.235 1.233-.706 1.704l-1.611 1.611a.98.98 0 0 1-.837.276c-.47-.07-.802.48-.968.925a2.501 2.501 0 1 1-3.214-3.214c.446-.166.995-.497.925-.968a.979.979 0 0 1 .276-.837l1.61-1.61a2.404 2.404 0 0 1 1.705-.707c.617 0 1.234.236 1.704.706l.153.153Z" />
+            <path d="M4.5 4.5h5.5v5.5H4.5z" />
+            <path d="M4.5 13.5h5.5V19H4.5z" />
+          </svg>
+        );
+      case "medium":
+        return (
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z" />
+            <path d="m3.3 7 8.7 5 8.7-5" />
+            <path d="M12 22V12" />
+          </svg>
+        );
+      case "hard":
+        return (
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M11.562 3.266a.5.5 0 0 1 .876 0L15.39 8.87a1 1 0 0 0 1.516.294L21.183 5.5a.5.5 0 0 1 .798.519l-2.834 10.246a1 1 0 0 1-.956.734H5.81a1 1 0 0 1-.957-.734L2.02 6.02a.5.5 0 0 1 .798-.519l4.276 3.664a1 1 0 0 0 1.516-.294z" />
+            <path d="M5 21h14" />
+          </svg>
+        );
+      case "bonus":
+        return (
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M6 3h12l4 6-10 13L2 9Z" />
+            <path d="M11 3 8 9l4 13 4-13-3-6" />
+            <path d="M2 9h20" />
+          </svg>
+        );
+      case "victory":
+        return (
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6" />
+            <path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18" />
+            <path d="M4 22h16" />
+            <path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22" />
+            <path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22" />
+            <path d="M18 2H6v7a6 6 0 0 0 12 0V2Z" />
+          </svg>
+        );
+      default:
+        return (
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
+            <polygon points="3 6 9 3 15 6 21 3 21 18 15 21 9 18 3 21" />
+            <line x1="9" y1="3" x2="9" y2="18" />
+            <line x1="15" y1="6" x2="15" y2="21" />
+          </svg>
+        );
+    }
+  };
+
+  return (
+    <div
+      className="team-navbar__level-badge"
+      data-portal-item
+      title={labelMap[stageTheme] || stageTheme}
+      aria-label={`Current level: ${labelMap[stageTheme] || stageTheme}`}
+    >
+      <span className="team-navbar__level-icon" aria-hidden="true">
+        {renderGlyph()}
+      </span>
+      <span className="team-navbar__level-text mono">
+        {labelMap[stageTheme] || stageTheme}
+      </span>
+    </div>
+  );
 }
 
 /**
@@ -27,7 +110,7 @@ function detectStageTheme(pathname) {
  * - Active puzzle stage indicator & unlocked stage navigation
  */
 export function TeamLayout() {
-  const { account, logout } = useAuth();
+  const { account } = useAuth();
   const location = useLocation();
   const navigate = useNavigate();
   const stageTheme = detectStageTheme(location.pathname);
@@ -85,8 +168,8 @@ export function TeamLayout() {
       portalTlRef.current?.kill();
 
       const targetMeta = STAGE_META[resolvedStage] || {
-        puzzleHeading: resolvedStage === "victory" ? "Conquest" : "Arena",
-        label: resolvedStage === "victory" ? "5-Player Ludo" : resolvedStage
+        puzzleHeading: resolvedStage === "victory" ? "Conquest" : resolvedStage === "map" ? "Expedition" : "Arena",
+        label: resolvedStage === "victory" ? "5-Player Ludo" : resolvedStage === "map" ? "Level Map" : resolvedStage
       };
       setPortalState({
         active: true,
@@ -94,7 +177,9 @@ export function TeamLayout() {
         phaseLabel:
           resolvedStage === "victory"
             ? "Opening Conquest Portal · 5-Player Ludo"
-            : `Entering ${targetMeta.puzzleHeading} · ${targetMeta.label}`
+            : resolvedStage === "map"
+              ? "Returning to Strategic Expedition Map"
+              : `Entering ${targetMeta.puzzleHeading} · ${targetMeta.label}`
       });
 
       requestAnimationFrame(() => {
@@ -324,14 +409,7 @@ export function TeamLayout() {
     [location.pathname, navigate]
   );
 
-  const handleLogout = async () => {
-    await logout();
-    navigate("/team/login");
-  };
-
   const displayTeam = team || account;
-  const stageStatus = progress?.stageStatus || {};
-  const allConquered = STAGE_LIST.every((k) => stageStatus[k] === "completed");
 
   const totalSolved = progress?.completedQuestionIds?.length ?? 0;
   const totalQuestions = Object.values(progress?.questionCounts || {}).reduce(
@@ -351,6 +429,8 @@ export function TeamLayout() {
         <GoldCoinsBackdrop />
       ) : stageTheme === "victory" ? (
         <VictoryBackdrop />
+      ) : stageTheme === "map" ? (
+        <ExpeditionMapBackdrop />
       ) : (
         <AnimatedBackdrop variant="stage" />
       )}
@@ -391,54 +471,23 @@ export function TeamLayout() {
             </div>
           </div>
 
-          {/* Unlocked Stage Pills */}
+          {/* Only Level Map Navigation Button + Current Level Icon */}
           <div className="team-navbar__center">
-            <nav className="team-navbar__stages" aria-label="Puzzle stages">
-              {STAGE_LIST.map((key) => {
-                const st = stageStatus[key] || (key === "easy" ? "available" : "locked");
-                const isCurrent = key === stageTheme;
-                const isLocked = st === "locked";
-                return isLocked ? (
-                  <span
-                    key={key}
-                    data-portal-item
-                    className="stage-nav-pill stage-nav-pill--locked"
-                    title={STAGE_META[key].prerequisiteText}
-                  >
-                    {STAGE_META[key].label}
-                  </span>
-                ) : (
-                  <button
-                    key={key}
-                    type="button"
-                    data-portal-item
-                    disabled={portalState.active}
-                    onClick={() => navigateWithPortal(STAGE_META[key].route, key)}
-                    className={`stage-nav-pill ${isCurrent ? "stage-nav-pill--current" : ""} ${
-                      st === "completed" ? "stage-nav-pill--done" : ""
-                    }`}
-                  >
-                    {STAGE_META[key].label}
-                  </button>
-                );
-              })}
-              {allConquered && (
-                <button
-                  type="button"
-                  data-portal-item
-                  disabled={portalState.active}
-                  onClick={() => navigateWithPortal("/team/victory", "victory")}
-                  className={`stage-nav-pill stage-nav-pill--victory ${
-                    stageTheme === "victory" ? "stage-nav-pill--current" : ""
-                  }`}
-                >
-                  Ludo Lounge
-                </button>
-              )}
+            <nav className="team-navbar__stages" aria-label="Puzzle navigation">
+              <button
+                type="button"
+                data-portal-item
+                disabled={portalState.active}
+                onClick={() => navigateWithPortal("/team/dashboard", "map")}
+                className={`stage-nav-pill ${stageTheme === "map" ? "stage-nav-pill--current" : ""}`}
+              >
+                Level Map
+              </button>
             </nav>
+            <CurrentLevelIcon stageTheme={stageTheme} />
           </div>
 
-          {/* Solved Count + Sign Out */}
+          {/* Solved Count */}
           <div className="team-navbar__right">
             <div className="team-navbar__solved" data-portal-item title="Questions solved">
               <span className="team-navbar__label">Questions Solved</span>
@@ -452,17 +501,11 @@ export function TeamLayout() {
                 </span>
               )}
             </div>
-
-            <div className="team-navbar__signout" data-portal-item>
-              <Button variant="secondary" size="sm" onClick={handleLogout}>
-                Sign Out
-              </Button>
-            </div>
           </div>
         </div>
       </header>
 
-      <main ref={mainRef} className="team-stage-main">
+      <main ref={mainRef} className={`team-stage-main ${stageTheme === "map" ? "team-stage-main--map" : ""}`}>
         <Outlet context={{ refreshProgress, navigateWithPortal }} />
       </main>
 

@@ -97,11 +97,10 @@ export function HardStageView() {
   );
 
   const openPortalToBonus = useCallback(() => {
-    const target = STAGE_META.bonus.route;
     if (outletCtx?.navigateWithPortal) {
-      outletCtx.navigateWithPortal(target, "bonus");
+      outletCtx.navigateWithPortal("/team/dashboard", "map");
     } else {
-      navigate(target);
+      navigate("/team/dashboard");
     }
   }, [outletCtx, navigate]);
 
@@ -217,7 +216,7 @@ export function HardStageView() {
         setFeedback({
           type: "success",
           isCorrect: true,
-          message: "Final answer solved! Executing Checkmate and opening the Bonus Portal..."
+          message: "Final answer solved! Executing Checkmate and opening the Level Map Portal..."
         });
         setTimeout(() => {
           setPhase("closing");
@@ -408,19 +407,11 @@ export function HardStageView() {
               </Button>
               <Button
                 onClick={() => {
-                  const nextStage = unlockedStage;
-                  const target = STAGE_META[nextStage]?.route;
                   setUnlockedStage(null);
-                  if (target) {
-                    if (outletCtx?.navigateWithPortal) {
-                      outletCtx.navigateWithPortal(target, nextStage);
-                    } else {
-                      navigate(target);
-                    }
-                  }
+                  openPortalToBonus();
                 }}
               >
-                Enter {STAGE_META[unlockedStage]?.label} Portal
+                Open Level Map Portal
               </Button>
             </div>
           </div>

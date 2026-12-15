@@ -75,11 +75,10 @@ export function BonusStageView() {
   const allUnlocked = questions.length > 0 && unlockedCount >= questions.length;
 
   const openVictoryPortal = useCallback(() => {
-    const target = "/team/victory";
     if (outletCtx?.navigateWithPortal) {
-      outletCtx.navigateWithPortal(target, "victory");
+      outletCtx.navigateWithPortal("/team/dashboard", "map");
     } else {
-      navigate(target);
+      navigate("/team/dashboard");
     }
   }, [outletCtx, navigate]);
 
@@ -163,7 +162,7 @@ export function BonusStageView() {
         setFeedback({
           type: "success",
           isCorrect: true,
-          message: "All Gold Treasure Boxes unlocked! Opening Victory Portal..."
+          message: "All Gold Treasure Boxes unlocked! Opening Level Map Portal..."
         });
         portalTimerRef.current = setTimeout(() => {
           setSelectedIndex(null);
@@ -275,7 +274,7 @@ export function BonusStageView() {
             <strong>Grand Treasure Claimed</strong>
             <span>You conquered all 3 Gold Treasure Boxes across the B2B Arena.</span>
             <Button size="sm" onClick={openVictoryPortal} style={{ marginTop: "0.45rem" }}>
-              Enter Conquest Portal · 5-Player Ludo
+              Open Summit on Level Map
             </Button>
           </div>
         )}

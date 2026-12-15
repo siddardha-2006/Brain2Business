@@ -7,6 +7,7 @@ import {
   isStageUnlocked,
   shouldMarkQuestionCompleted
 } from "../services/stageProgressService.js";
+import { shuffleQuestionsForTeam } from "../utils/questionShuffle.js";
 
 test("urlValidator accepts empty URLs and valid HTTPS URLs", () => {
   assert.deepEqual(validateAndNormalizeImageUrl(""), {
@@ -285,4 +286,25 @@ test("stageProgressService checks locked and unlocked stage states", () => {
   assert.equal(isStageUnlocked(progress, "hard"), false);
   assert.equal(isStageUnlocked(progress, "bonus"), false);
   assert.match(getStageLockReason("bonus"), /Easy, Medium, and Hard/i);
+});
+
+test("shuffleQuestionsForTeam preserves exact questions and shuffles deterministically per team", () => {
+  const sample = Array.from({ length: 9 }, (_, idx) => ({ _id: `q${idx + 1}`, order: idx + 1 }));
+
+  const teamA1 = shuffleQuestionsForTeam(sample, "team_alpha", "easy").map((q) => q._id);
+  const teamA2 = shuffleQuestionsForTeam(sample, "team_alpha", "easy").map((q) => q._id);
+  const teamB = shuffleQuestionsForTeam(sample, "team_beta", "easy").map((q) => q._id);
+  const teamAMed = shuffleQuestionsForTeam(sample, "team_alpha", "medium").map((q) => q._id);
+
+  // Exact same questions preserved, original input unmutated
+  assert.deepEqual([...teamA1].sort(), sample.map((q) => q._id).sort());
+  assert.deepEqual([...teamB].sort(), sample.map((q) => q._id).sort());
+  assert.deepEqual(sample.map((q) => q._id), ["q1", "q2", "q3", "q4", "q5", "q6", "q7", "q8", "q9"]);
+
+  // Deterministic across reloads for the same team + stage
+  assert.deepEqual(teamA1, teamA2);
+
+  // Different teams and different stages receive distinct shuffled orders
+  assert.notDeepEqual(teamA1, teamB);
+  assert.notDeepEqual(teamA1, teamAMed);
 });

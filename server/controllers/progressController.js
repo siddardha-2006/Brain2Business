@@ -12,6 +12,7 @@ import {
   syncStageProgression
 } from "../services/stageProgressService.js";
 import { logEvent } from "../utils/logger.js";
+import { shuffleQuestionsForTeam } from "../utils/questionShuffle.js";
 
 /**
  * Strips server-private fields (answerConfig) from any question sent to a team.
@@ -167,10 +168,12 @@ export async function getStageQuestions(req, res) {
     });
   }
 
-  const questions = await Question.find({ stage, status: "published" })
+  const rawQuestions = await Question.find({ stage, status: "published" })
     .select("+answerConfig")
     .sort({ order: 1, createdAt: 1 })
     .lean();
+
+  const questions = shuffleQuestionsForTeam(rawQuestions, req.user.id, stage);
 
   const questionIds = questions.map((q) => q._id);
   const submissions = await Submission.find({

@@ -1,10 +1,9 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Link, Navigate, useNavigate } from "react-router-dom";
 import { B2BLogo } from "../../components/branding/B2BLogo.jsx";
 import { SimpleAmbientBackdrop } from "../../components/common/SimpleAmbientBackdrop.jsx";
 import { Button } from "../../components/common/Button.jsx";
 import { useAuth } from "../../context/AuthContext.jsx";
-import { api } from "../../services/api.js";
 import { STAGE_LIST } from "../../utils/stageMeta.js";
 
 export function resolveActiveStage(stageStatus = {}) {
@@ -22,28 +21,9 @@ export function TeamLogin() {
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
-  const [redirectStage, setRedirectStage] = useState(null);
 
-  useEffect(() => {
-    if (account?.role !== "team") return;
-    let active = true;
-    api
-      .get("/team/progress")
-      .then(({ data }) => {
-        if (active) {
-          setRedirectStage(resolveActiveStage(data.progress?.stageStatus));
-        }
-      })
-      .catch(() => {
-        if (active) setRedirectStage("easy");
-      });
-    return () => {
-      active = false;
-    };
-  }, [account?.role]);
-
-  if (account?.role === "team" && redirectStage) {
-    return <Navigate to={`/team/stage/${redirectStage}`} replace />;
+  if (account?.role === "team") {
+    return <Navigate to="/team/dashboard" replace />;
   }
 
   const handleSubmit = async (e) => {
@@ -52,9 +32,7 @@ export function TeamLogin() {
     setSubmitting(true);
     try {
       await loginTeam(username, password);
-      const { data } = await api.get("/team/progress");
-      const targetStage = resolveActiveStage(data.progress?.stageStatus);
-      navigate(`/team/stage/${targetStage}`, { replace: true });
+      navigate("/team/dashboard", { replace: true });
     } catch (err) {
       setError(err.response?.data?.message || "Invalid username or password.");
     } finally {
@@ -75,7 +53,7 @@ export function TeamLogin() {
 
         <h1 style={{ fontSize: "1.45rem", marginBottom: "0.35rem" }}>Team Login</h1>
         <p style={{ margin: "0 0 1.35rem", color: "var(--text-secondary)", fontSize: "0.9rem" }}>
-          Enter your team credentials to jump straight into your active 9-piece puzzle stage.
+          Enter your team credentials to launch the Brain to Business Level Expedition.
         </p>
 
         {error && (

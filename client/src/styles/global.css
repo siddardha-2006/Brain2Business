@@ -83,7 +83,7 @@ select {
   transition: background-color 0.35s ease;
 }
 
-.arena-shell > *:not(.animated-backdrop):not(.water-backdrop):not(.chess-backdrop):not(.gold-backdrop):not(.victory-backdrop):not(.simple-backdrop):not(.room-admin-backdrop):not(.water-fish-layer):not(.fishing-dock):not(.floating-tags-layer):not(.modal-backdrop):not(.team-navbar):not(.portal-overlay) {
+.arena-shell > *:not(.animated-backdrop):not(.water-backdrop):not(.chess-backdrop):not(.gold-backdrop):not(.victory-backdrop):not(.simple-backdrop):not(.room-admin-backdrop):not(.expedition-backdrop):not(.water-fish-layer):not(.fishing-dock):not(.floating-tags-layer):not(.modal-backdrop):not(.team-navbar):not(.portal-overlay) {
   position: relative;
   z-index: 1;
 }
@@ -963,6 +963,35 @@ select {
   cursor: not-allowed;
 }
 
+.team-navbar__level-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.42rem;
+  padding: 0.24rem 0.72rem 0.24rem 0.32rem;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--stage-accent) 48%, transparent);
+  background: color-mix(in srgb, var(--stage-accent) 14%, rgba(8, 20, 32, 0.7));
+  color: var(--text-primary);
+  box-shadow: 0 0 16px color-mix(in srgb, var(--stage-accent) 26%, transparent);
+}
+
+.team-navbar__level-icon {
+  width: 26px;
+  height: 26px;
+  border-radius: 999px;
+  display: grid;
+  place-items: center;
+  color: #ffffff;
+  background: color-mix(in srgb, var(--stage-accent) 36%, rgba(0, 0, 0, 0.45));
+  border: 1px solid color-mix(in srgb, var(--stage-accent) 70%, white 20%);
+}
+
+.team-navbar__level-text {
+  font-size: 0.74rem;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+}
+
 .team-navbar__right {
   display: flex;
   align-items: center;
@@ -1012,6 +1041,11 @@ select {
   align-items: center;
   justify-content: center;
   padding: clamp(0.75rem, 2vw, 1.5rem);
+}
+
+.team-stage-main--map {
+  padding: 0;
+  justify-content: stretch;
 }
 
 .jigsaw-arena {
@@ -3896,11 +3930,611 @@ select {
   overflow: hidden;
 }
 
+/* ---------------- B2B Expedition Level Map (Immersive Symbol-First Trail) ---------------- */
+
+.expedition-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+}
+
+.b2b-immersive-map {
+  position: relative;
+  width: 100%;
+  flex: 1;
+  min-height: calc(100vh - 80px);
+  overflow: hidden;
+}
+
+.b2b-map-toast {
+  position: fixed;
+  bottom: 1.5rem;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 60;
+  max-width: 92vw;
+  box-shadow: 0 18px 40px rgba(2, 6, 23, 0.7);
+}
+
+.b2b-map-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 1;
+  pointer-events: none;
+}
+
+/* Climbing Team Token */
+.b2b-map-climber {
+  position: absolute;
+  transform: translate(-50%, -132%);
+  z-index: 8;
+  pointer-events: none;
+}
+
+.b2b-map-climber__pin {
+  width: 48px;
+  height: 48px;
+  border-radius: 999px;
+  display: grid;
+  place-items: center;
+  font-family: "Space Grotesk", sans-serif;
+  font-weight: 700;
+  font-size: 0.9rem;
+  color: #ffffff;
+  background: linear-gradient(145deg, #10b981, #06b6d4);
+  border: 2.5px solid #ffffff;
+  box-shadow: 0 0 26px rgba(52, 211, 153, 0.9), 0 10px 20px rgba(0, 0, 0, 0.55);
+  animation: b2bClimberFloat 2.4s ease-in-out infinite;
+}
+
+@keyframes b2bClimberFloat {
+  0%, 100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-6px);
+  }
+}
+
+/* Pure 3D Symbol Medallions */
+.b2b-map-node-wrap {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  z-index: 4;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.b2b-map-medallion {
+  position: relative;
+  width: 96px;
+  height: 96px;
+  border-radius: 999px;
+  border: 3px solid rgba(255, 255, 255, 0.78);
+  background: var(--node-orb);
+  color: #ffffff;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.14rem;
+  cursor: pointer;
+  box-shadow:
+    inset 0 4px 10px rgba(255, 255, 255, 0.55),
+    inset 0 -6px 12px rgba(0, 0, 0, 0.45),
+    0 14px 28px rgba(2, 6, 23, 0.72),
+    0 0 32px var(--node-glow);
+  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.22s ease;
+}
+
+.b2b-map-medallion:hover {
+  transform: translateY(-5px) scale(1.08);
+  box-shadow:
+    inset 0 4px 12px rgba(255, 255, 255, 0.65),
+    inset 0 -6px 12px rgba(0, 0, 0, 0.45),
+    0 18px 36px rgba(2, 6, 23, 0.8),
+    0 0 44px var(--node-glow);
+}
+
+.b2b-map-medallion--active {
+  box-shadow:
+    inset 0 4px 12px rgba(255, 255, 255, 0.65),
+    inset 0 -6px 12px rgba(0, 0, 0, 0.45),
+    0 16px 34px rgba(2, 6, 23, 0.78),
+    0 0 46px var(--node-glow);
+}
+
+.b2b-map-medallion--locked {
+  border-color: rgba(148, 163, 184, 0.42);
+  background: radial-gradient(circle at 32% 24%, rgba(148, 163, 184, 0.28), rgba(15, 23, 42, 0.92));
+  color: #94a3b8;
+  box-shadow:
+    inset 0 2px 6px rgba(255, 255, 255, 0.15),
+    0 10px 22px rgba(2, 6, 23, 0.65);
+  cursor: not-allowed;
+}
+
+.b2b-map-medallion--locked:hover {
+  transform: none;
+  box-shadow:
+    inset 0 2px 6px rgba(255, 255, 255, 0.15),
+    0 10px 22px rgba(2, 6, 23, 0.65);
+}
+
+.b2b-map-medallion__pulse {
+  position: absolute;
+  inset: -12px;
+  border-radius: 999px;
+  border: 2.5px solid var(--node-accent);
+  opacity: 0.75;
+  animation: b2bNodePulse 1.9s ease-out infinite;
+  pointer-events: none;
+}
+
+@keyframes b2bNodePulse {
+  0% {
+    transform: scale(0.92);
+    opacity: 0.85;
+  }
+  100% {
+    transform: scale(1.4);
+    opacity: 0;
+  }
+}
+
+.b2b-map-play-chip {
+  position: absolute;
+  top: -13px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 28px;
+  height: 24px;
+  border-radius: 999px;
+  display: grid;
+  place-items: center;
+  color: #031510;
+  background: #ffffff;
+  box-shadow: 0 4px 16px var(--node-glow);
+}
+
+.b2b-map-medallion__num {
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.6);
+}
+
+.b2b-map-stars {
+  position: absolute;
+  bottom: -11px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 0.14rem;
+  padding: 0.08rem 0.5rem;
+  border-radius: 999px;
+  background: rgba(9, 18, 28, 0.94);
+  border: 1px solid rgba(251, 191, 36, 0.65);
+  color: #fbbf24;
+  font-size: 0.72rem;
+  line-height: 1;
+}
+
+.b2b-map-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.38rem;
+  padding: 0.16rem 0.58rem;
+  border-radius: 999px;
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  background: rgba(6, 16, 28, 0.65);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  backdrop-filter: blur(8px);
+}
+
+.b2b-map-chip__count {
+  color: #f8fafc;
+  opacity: 0.85;
+}
+
+.b2b-map-fab-row {
+  position: fixed;
+  right: 1.5rem;
+  bottom: 1.5rem;
+  z-index: 12;
+  display: flex;
+  gap: 0.65rem;
+}
+
+.b2b-map-fab {
+  width: 48px;
+  height: 48px;
+  border-radius: 999px;
+  display: grid;
+  place-items: center;
+  color: #f8fafc;
+  background: rgba(11, 22, 42, 0.75);
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  backdrop-filter: blur(12px);
+  box-shadow: 0 10px 26px rgba(2, 6, 23, 0.6);
+  cursor: pointer;
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.b2b-map-fab:hover {
+  transform: translateY(-3px) scale(1.06);
+}
+
+.b2b-map-fab--play {
+  background: linear-gradient(135deg, #10b981, #06b6d4);
+  color: #031510;
+  border-color: rgba(255, 255, 255, 0.7);
+  box-shadow: 0 10px 28px rgba(16, 185, 129, 0.55);
+}
+
+@media (max-width: 720px) {
+  .b2b-immersive-map {
+    min-height: calc(100vh - 76px);
+    padding: 2rem 1rem 5rem;
+    display: flex;
+    flex-direction: column-reverse;
+    align-items: center;
+    justify-content: center;
+    gap: 1.65rem;
+  }
+
+  .b2b-map-svg,
+  .b2b-map-climber {
+    display: none;
+  }
+
+  .b2b-map-node-wrap {
+    position: relative;
+    left: auto !important;
+    top: auto !important;
+    transform: none;
+  }
+}
+
+/* ---------------- 3D Thematic Stage Icons for Expedition Map ---------------- */
+
+.b2b-map-stage-btn {
+  position: relative;
+  width: 112px;
+  height: 102px;
+  border: none;
+  background: transparent;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  perspective: 700px;
+  transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.b2b-map-stage-btn:hover {
+  transform: translateY(-6px) scale(1.09);
+}
+
+.b2b-map-stage-btn--locked {
+  cursor: not-allowed;
+}
+
+.b2b-map-stage-btn--locked:hover {
+  transform: none;
+}
+
+.b2b-map-pedestal {
+  position: absolute;
+  bottom: 4px;
+  width: 86px;
+  height: 24px;
+  border-radius: 999px;
+  background: radial-gradient(ellipse at center, var(--node-glow), transparent 72%);
+  border: 2px solid var(--node-accent);
+  box-shadow: 0 0 24px var(--node-glow);
+  transform: rotateX(68deg);
+  pointer-events: none;
+}
+
+.b2b-map-stage-btn--locked .b2b-map-pedestal {
+  border-color: rgba(148, 163, 184, 0.38);
+  background: radial-gradient(ellipse at center, rgba(148, 163, 184, 0.22), transparent 72%);
+  box-shadow: none;
+}
+
+.b2b-3d-node {
+  position: relative;
+  width: 86px;
+  height: 86px;
+  display: grid;
+  place-items: center;
+  transform-style: preserve-3d;
+  animation: b2bNodeFloat 3.6s ease-in-out infinite;
+}
+
+.b2b-3d-node--locked {
+  filter: grayscale(0.75) brightness(0.62);
+  opacity: 0.78;
+}
+
+@keyframes b2bNodeFloat {
+  0%, 100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-6px);
+  }
+}
+
+.b2b-3d-lock-crest {
+  position: absolute;
+  bottom: 2px;
+  right: 2px;
+  width: 28px;
+  height: 28px;
+  border-radius: 999px;
+  display: grid;
+  place-items: center;
+  background: rgba(15, 23, 42, 0.92);
+  border: 1.5px solid rgba(248, 250, 252, 0.45);
+  color: #f8fafc;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.65);
+  z-index: 5;
+}
+
+/* 1. Easy: 3D Emerald & Mint Jigsaw Cluster */
+.b2b-3d-jigsaw {
+  position: relative;
+  width: 64px;
+  height: 64px;
+  transform-style: preserve-3d;
+  transform: rotateX(28deg) rotateZ(-14deg);
+  animation: b2bJigsawSpin 7s ease-in-out infinite;
+}
+
+@keyframes b2bJigsawSpin {
+  0%, 100% {
+    transform: rotateX(28deg) rotateY(-12deg) rotateZ(-14deg);
+  }
+  50% {
+    transform: rotateX(22deg) rotateY(16deg) rotateZ(-8deg);
+  }
+}
+
+.b2b-3d-jigsaw__grid {
+  width: 100%;
+  height: 100%;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 5px;
+  transform-style: preserve-3d;
+}
+
+.b2b-3d-jigsaw__piece {
+  border-radius: 7px;
+  border: 1.5px solid rgba(236, 253, 245, 0.8);
+  box-shadow:
+    inset 0 2px 4px rgba(255, 255, 255, 0.55),
+    0 6px 0 #065f46,
+    0 10px 18px rgba(4, 47, 46, 0.6);
+}
+
+.b2b-3d-jigsaw__piece--a { background: linear-gradient(145deg, #6ee7b7, #10b981); }
+.b2b-3d-jigsaw__piece--b { background: linear-gradient(145deg, #ecfdf5, #6ee7b7); transform: translateZ(6px); }
+.b2b-3d-jigsaw__piece--c { background: linear-gradient(145deg, #d1fae5, #34d399); transform: translateZ(4px); }
+.b2b-3d-jigsaw__piece--d { background: linear-gradient(145deg, #34d399, #059669); }
+
+.b2b-3d-jigsaw__knob {
+  position: absolute;
+  width: 14px;
+  height: 14px;
+  border-radius: 999px;
+  background: linear-gradient(145deg, #ecfdf5, #34d399);
+  border: 1.5px solid #ffffff;
+  box-shadow: 0 3px 0 #065f46;
+}
+
+.b2b-3d-jigsaw__knob--1 { top: 24px; left: 24px; transform: translateZ(8px); }
+.b2b-3d-jigsaw__knob--2 { top: 8px; left: 24px; transform: translateZ(6px); }
+
+/* 2. Medium: 3D 6-Faced Rotating Rubik's Cube */
+.b2b-3d-rubik-scene {
+  width: 60px;
+  height: 60px;
+  perspective: 460px;
+}
+
+.b2b-3d-rubik {
+  --rc: 54px;
+  --rh: 27px;
+  width: var(--rc);
+  height: var(--rc);
+  margin: 3px auto;
+  position: relative;
+  transform-style: preserve-3d;
+  animation: b2bRubikTumble 9s linear infinite;
+}
+
+@keyframes b2bRubikTumble {
+  0%   { transform: rotateX(-24deg) rotateY(0deg); }
+  100% { transform: rotateX(-24deg) rotateY(360deg); }
+}
+
+.b2b-rubik-face {
+  position: absolute;
+  inset: 0;
+  border-radius: 7px;
+  border: 2px solid #020617;
+  background-size: 33.33% 33.33%;
+  box-shadow: inset 0 0 8px rgba(0, 0, 0, 0.35);
+}
+
+.b2b-rubik-face--front {
+  transform: translateZ(var(--rh));
+  background:
+    linear-gradient(90deg, transparent 31%, #020617 31% 35%, transparent 35% 65%, #020617 65% 69%, transparent 69%),
+    linear-gradient(0deg, transparent 31%, #020617 31% 35%, transparent 35% 65%, #020617 65% 69%, transparent 69%),
+    linear-gradient(135deg, #38bdf8, #0284c7);
+}
+
+.b2b-rubik-face--back {
+  transform: rotateY(180deg) translateZ(var(--rh));
+  background:
+    linear-gradient(90deg, transparent 31%, #020617 31% 35%, transparent 35% 65%, #020617 65% 69%, transparent 69%),
+    linear-gradient(0deg, transparent 31%, #020617 31% 35%, transparent 35% 65%, #020617 65% 69%, transparent 69%),
+    linear-gradient(135deg, #34d399, #059669);
+}
+
+.b2b-rubik-face--right {
+  transform: rotateY(90deg) translateZ(var(--rh));
+  background:
+    linear-gradient(90deg, transparent 31%, #020617 31% 35%, transparent 35% 65%, #020617 65% 69%, transparent 69%),
+    linear-gradient(0deg, transparent 31%, #020617 31% 35%, transparent 35% 65%, #020617 65% 69%, transparent 69%),
+    linear-gradient(135deg, #fb7185, #e11d48);
+}
+
+.b2b-rubik-face--left {
+  transform: rotateY(-90deg) translateZ(var(--rh));
+  background:
+    linear-gradient(90deg, transparent 31%, #020617 31% 35%, transparent 35% 65%, #020617 65% 69%, transparent 69%),
+    linear-gradient(0deg, transparent 31%, #020617 31% 35%, transparent 35% 65%, #020617 65% 69%, transparent 69%),
+    linear-gradient(135deg, #fb923c, #ea580c);
+}
+
+.b2b-rubik-face--top {
+  transform: rotateX(90deg) translateZ(var(--rh));
+  background:
+    linear-gradient(90deg, transparent 31%, #020617 31% 35%, transparent 35% 65%, #020617 65% 69%, transparent 69%),
+    linear-gradient(0deg, transparent 31%, #020617 31% 35%, transparent 35% 65%, #020617 65% 69%, transparent 69%),
+    linear-gradient(135deg, #ffffff, #bae6fd);
+}
+
+.b2b-rubik-face--bottom {
+  transform: rotateX(-90deg) translateZ(var(--rh));
+  background:
+    linear-gradient(90deg, transparent 31%, #020617 31% 35%, transparent 35% 65%, #020617 65% 69%, transparent 69%),
+    linear-gradient(0deg, transparent 31%, #020617 31% 35%, transparent 35% 65%, #020617 65% 69%, transparent 69%),
+    linear-gradient(135deg, #fde047, #eab308);
+}
+
+/* 3. Hard: 3D Chess Board Base & Golden/Crimson King */
+.b2b-3d-chess {
+  position: relative;
+  width: 72px;
+  height: 78px;
+  display: grid;
+  place-items: center;
+  transform-style: preserve-3d;
+}
+
+.b2b-3d-chess__board {
+  position: absolute;
+  bottom: 4px;
+  width: 58px;
+  height: 44px;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  border-radius: 6px;
+  overflow: hidden;
+  border: 2px solid #f43f5e;
+  box-shadow: 0 7px 0 #4c0519, 0 14px 22px rgba(0, 0, 0, 0.7);
+  transform: rotateX(55deg) rotateZ(12deg);
+}
+
+.b2b-sq--dark { background: #1e0a12; }
+.b2b-sq--light { background: #fda4af; }
+
+.b2b-3d-chess__king {
+  position: relative;
+  transform: translateY(-6px);
+  filter: drop-shadow(0 8px 12px rgba(244, 63, 94, 0.55));
+}
+
+/* 4. Bonus: 3D Gold Treasure Chest */
+.b2b-3d-chest {
+  width: 78px;
+  height: 78px;
+  display: grid;
+  place-items: center;
+}
+
+.b2b-3d-chest__img {
+  width: 74px;
+  height: 74px;
+  object-fit: contain;
+  border-radius: 14px;
+  filter: drop-shadow(0 10px 18px rgba(251, 191, 36, 0.55));
+}
+
+/* 5. Summit: 3D Tilted 5-Color Ludo Board + Crown */
+.b2b-3d-ludo {
+  position: relative;
+  width: 74px;
+  height: 76px;
+  display: grid;
+  place-items: center;
+  transform-style: preserve-3d;
+}
+
+.b2b-3d-ludo__board {
+  position: relative;
+  width: 60px;
+  height: 60px;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 3px;
+  padding: 4px;
+  border-radius: 10px;
+  background: #f8fafc;
+  border: 2px solid #e879f9;
+  box-shadow: 0 8px 0 #4c1d95, 0 14px 26px rgba(168, 85, 247, 0.55);
+  transform: rotateX(46deg) rotateZ(-22deg);
+}
+
+.b2b-ludo-zone { border-radius: 5px; }
+.b2b-ludo-zone--r { background: #ef4444; }
+.b2b-ludo-zone--g { background: #10b981; }
+.b2b-ludo-zone--y { background: #fbbf24; }
+.b2b-ludo-zone--b { background: #3b82f6; }
+
+.b2b-ludo-center {
+  position: absolute;
+  inset: 50% auto auto 50%;
+  width: 16px;
+  height: 16px;
+  transform: translate(-50%, -50%) rotate(45deg);
+  background: linear-gradient(135deg, #a855f7, #ec4899);
+  border: 1.5px solid #ffffff;
+}
+
+.b2b-3d-ludo__crown {
+  position: absolute;
+  top: 2px;
+  font-size: 1.85rem;
+  line-height: 1;
+  color: #fde047;
+  text-shadow: 0 4px 14px rgba(251, 191, 36, 0.9), 0 2px 0 #78350f;
+  transform: translateZ(18px);
+}
+
 @media (prefers-reduced-motion: reduce) {
   .ra-float-wrap,
   .ra-cube-badge,
   .ra-vault-prism,
-  .ra-live-dot {
+  .ra-live-dot,
+  .b2b-map-climber__pin,
+  .b2b-map-medallion__pulse,
+  .b2b-3d-node,
+  .b2b-3d-jigsaw,
+  .b2b-3d-rubik {
     animation: none !important;
   }
 }

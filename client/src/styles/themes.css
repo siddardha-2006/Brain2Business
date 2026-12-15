@@ -139,3 +139,23 @@
   --stage-glow: rgba(236, 72, 153, 0.28);
   --stage-glow-secondary: rgba(34, 211, 238, 0.24);
 }
+
+/* B2B Expedition Level Map — Cosmic Emerald, Sky Cyan & Imperial Gold Trail */
+[data-stage-theme="map"] {
+  --bg-canvas: #040d12;
+  --bg-surface: rgba(8, 25, 32, 0.8);
+  --bg-surface-elevated: rgba(12, 38, 46, 0.9);
+  --bg-glass: rgba(7, 22, 29, 0.86);
+  --text-primary: #f0fdf4;
+  --text-secondary: #bae6fd;
+  --text-muted: #6ee7b7;
+  --border-subtle: rgba(52, 211, 153, 0.26);
+  --border-strong: rgba(52, 211, 153, 0.52);
+  --accent-primary: #34d399;
+  --accent-secondary: #fbbf24;
+  --accent-success: #34d399;
+  --stage-accent: #34d399;
+  --stage-accent-soft: rgba(52, 211, 153, 0.2);
+  --stage-glow: rgba(16, 185, 129, 0.3);
+  --stage-glow-secondary: rgba(56, 189, 248, 0.24);
+}
