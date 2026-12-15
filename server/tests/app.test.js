@@ -23,6 +23,27 @@ test("Express app health endpoint and protected route guards work", async () => 
     const adminRoomsRes = await fetch(`${baseUrl}/api/admin/rooms`);
     assert.equal(adminRoomsRes.status, 401);
 
+    const adminResetRes = await fetch(`${baseUrl}/api/admin/reset-event`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ secretKey: "test" })
+    });
+    assert.equal(adminResetRes.status, 401);
+
+    const adminStartRes = await fetch(`${baseUrl}/api/admin/start-event`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ durationMinutes: 150 })
+    });
+    assert.equal(adminStartRes.status, 401);
+
+    const adminStageAccessRes = await fetch(`${baseUrl}/api/admin/teams/123/stage-access`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ stages: ["bonus"], bypassEventWait: true })
+    });
+    assert.equal(adminStageAccessRes.status, 401);
+
     const roomAdminRes = await fetch(`${baseUrl}/api/room-admin/board`);
     assert.equal(roomAdminRes.status, 401);
 

@@ -213,15 +213,14 @@ export function StageView({ stage }) {
         <p style={{ color: "var(--text-secondary)", marginBottom: "1.35rem" }}>{lockedMessage}</p>
         <Button
           onClick={() => {
-            const target = `/team/stage/${fallbackStage}`;
             if (outletCtx?.navigateWithPortal) {
-              outletCtx.navigateWithPortal(target, fallbackStage);
+              outletCtx.navigateWithPortal("/team/dashboard", "map");
             } else {
-              navigate(target, { replace: true });
+              navigate("/team/dashboard", { replace: true });
             }
           }}
         >
-          Return to Active Puzzle
+          Return to Level Map
         </Button>
       </div>
     );

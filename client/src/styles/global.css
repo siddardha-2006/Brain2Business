@@ -3957,6 +3957,60 @@ select {
   box-shadow: 0 18px 40px rgba(2, 6, 23, 0.7);
 }
 
+.b2b-map-event-banner {
+  position: fixed;
+  top: 5.15rem;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 15;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+  padding: 0.45rem 1.05rem;
+  border-radius: 999px;
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: #ecfdf5;
+  background: rgba(6, 20, 32, 0.82);
+  border: 1px solid rgba(52, 211, 153, 0.45);
+  backdrop-filter: blur(14px);
+  box-shadow: 0 10px 28px rgba(2, 6, 23, 0.55);
+  white-space: nowrap;
+}
+
+.b2b-map-event-banner--waiting {
+  color: #fef3c7;
+  border-color: rgba(251, 191, 36, 0.55);
+}
+
+.b2b-map-event-banner--urgent {
+  color: #ffe4e6;
+  border-color: rgba(244, 63, 94, 0.65);
+  box-shadow: 0 0 24px rgba(244, 63, 94, 0.35);
+}
+
+.b2b-map-event-banner--ended {
+  color: #e2e8f0;
+  border-color: rgba(148, 163, 184, 0.45);
+}
+
+.team-navbar__timer {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  padding: 0.25rem 0.7rem;
+  border-radius: 12px;
+  background: rgba(52, 211, 153, 0.12);
+  border: 1px solid rgba(52, 211, 153, 0.38);
+  font-size: 0.78rem;
+}
+
+.team-navbar__timer--urgent {
+  background: rgba(244, 63, 94, 0.16);
+  border-color: rgba(244, 63, 94, 0.58);
+  color: #ffe4e6;
+}
+
 .b2b-map-svg {
   position: absolute;
   inset: 0;
@@ -4525,6 +4579,198 @@ select {
   transform: translateZ(18px);
 }
 
+/* ---------------- Bonus Chest 1: 12-Card 3D Flip Logo/CEO Matching Game ---------------- */
+
+.ceo-match-wrap {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+}
+
+.ceo-match-hud {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.55rem;
+  flex-wrap: wrap;
+}
+
+.ceo-match-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.72rem;
+  perspective: 1100px;
+}
+
+@media (max-width: 600px) {
+  .ceo-match-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.55rem;
+  }
+}
+
+.ceo-card {
+  position: relative;
+  height: 132px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  perspective: 900px;
+}
+
+.ceo-card:disabled {
+  cursor: default;
+}
+
+.ceo-card__inner {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  transform-style: preserve-3d;
+  transition: transform 0.52s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.35s ease, scale 0.35s ease;
+}
+
+.ceo-card--flipped .ceo-card__inner {
+  transform: rotateY(180deg);
+}
+
+.ceo-card--matched .ceo-card__inner {
+  transform: rotateY(180deg) scale(0.95);
+  opacity: 0.42;
+}
+
+.ceo-card--just-matched .ceo-card__inner {
+  transform: rotateY(180deg) scale(1.05);
+}
+
+.ceo-card__face {
+  position: absolute;
+  inset: 0;
+  border-radius: 14px;
+  backface-visibility: hidden;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 0.45rem;
+}
+
+.ceo-card__face--back {
+  background:
+    radial-gradient(circle at 30% 25%, rgba(251, 191, 36, 0.28), transparent 60%),
+    linear-gradient(145deg, #241a06, #120d04);
+  border: 1.5px solid rgba(251, 191, 36, 0.48);
+  box-shadow: inset 0 1px 0 rgba(254, 240, 138, 0.35), 0 10px 20px rgba(0, 0, 0, 0.5);
+  transition: transform 0.2s ease, border-color 0.2s ease;
+}
+
+.ceo-card:hover:not(:disabled):not(.ceo-card--flipped) .ceo-card__face--back {
+  transform: translateY(-3px);
+  border-color: #fde047;
+}
+
+.ceo-card__back-num {
+  font-size: 1.65rem;
+  font-weight: 800;
+  color: #fbbf24;
+  text-shadow: 0 0 14px rgba(251, 191, 36, 0.6);
+}
+
+.ceo-card__back-tag {
+  font-size: 0.62rem;
+  letter-spacing: 0.14em;
+  color: rgba(253, 230, 138, 0.72);
+}
+
+.ceo-card__face--front {
+  transform: rotateY(180deg);
+  background: linear-gradient(155deg, rgba(255, 255, 255, 0.12), rgba(15, 23, 42, 0.94));
+  border: 1.5px solid rgba(251, 191, 36, 0.55);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28), 0 10px 24px rgba(0, 0, 0, 0.55);
+}
+
+.ceo-card--mismatch .ceo-card__face--front {
+  border-color: #fb7185;
+  box-shadow: 0 0 20px rgba(244, 63, 94, 0.55);
+}
+
+.ceo-card--matched .ceo-card__face--front {
+  border-color: #34d399;
+}
+
+.ceo-card__logo-content {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.ceo-logo-svg {
+  width: 100%;
+  max-width: 112px;
+  height: auto;
+}
+
+.ceo-card__ceo-content {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.3rem;
+}
+
+.ceo-card__photo-frame {
+  width: 68px;
+  height: 68px;
+  border-radius: 12px;
+  overflow: hidden;
+  border: 1.5px solid rgba(255, 255, 255, 0.55);
+  box-shadow: 0 6px 14px rgba(0, 0, 0, 0.45);
+  flex-shrink: 0;
+}
+
+.ceo-card__ceo-meta {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  line-height: 1.15;
+}
+
+.ceo-card__label {
+  font-family: "Space Grotesk", sans-serif;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: #fefce8;
+  text-align: center;
+}
+
+.ceo-card__role {
+  font-size: 0.62rem;
+  color: #fde68a;
+  opacity: 0.85;
+}
+
+.ceo-card__check {
+  position: absolute;
+  top: 5px;
+  right: 6px;
+  width: 20px;
+  height: 20px;
+  border-radius: 999px;
+  display: grid;
+  place-items: center;
+  font-size: 0.7rem;
+  font-weight: 800;
+  color: #031510;
+  background: #34d399;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .ra-float-wrap,
   .ra-cube-badge,
@@ -4534,7 +4780,9 @@ select {
   .b2b-map-medallion__pulse,
   .b2b-3d-node,
   .b2b-3d-jigsaw,
-  .b2b-3d-rubik {
+  .b2b-3d-rubik,
+  .ceo-card__inner {
     animation: none !important;
+    transition: none !important;
   }
 }

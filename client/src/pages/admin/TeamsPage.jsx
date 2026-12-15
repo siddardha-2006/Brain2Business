@@ -20,6 +20,9 @@ export function TeamsPage() {
   const [newPassword, setNewPassword] = useState("");
   const [progressModalData, setProgressModalData] = useState(null);
   const [stageFilter, setStageFilter] = useState("all");
+  const [stageAccessTeam, setStageAccessTeam] = useState(null);
+  const [selectedTestStages, setSelectedTestStages] = useState([]);
+  const [bypassEventWait, setBypassEventWait] = useState(true);
 
   const fetchTeams = async () => {
     try {
@@ -100,6 +103,41 @@ export function TeamsPage() {
     }
   };
 
+  const handleOpenStageAccess = (team) => {
+    const unlocked = Array.isArray(team.progress?.testingAccess?.unlockedStages)
+      ? team.progress.testingAccess.unlockedStages
+      : [];
+    setStageAccessTeam(team);
+    setSelectedTestStages(unlocked);
+    setBypassEventWait(
+      unlocked.length > 0 ? Boolean(team.progress?.testingAccess?.bypassEventWait ?? true) : true
+    );
+  };
+
+  const handleToggleTestStage = (stageKey) => {
+    setSelectedTestStages((prev) =>
+      prev.includes(stageKey) ? prev.filter((item) => item !== stageKey) : [...prev, stageKey]
+    );
+  };
+
+  const handleSaveStageAccess = async (stagesToSave = selectedTestStages, bypassWait = bypassEventWait) => {
+    if (!stageAccessTeam) return;
+    setSaving(true);
+    setError("");
+    try {
+      await api.put(`/admin/teams/${stageAccessTeam._id}/stage-access`, {
+        stages: stagesToSave,
+        bypassEventWait: bypassWait
+      });
+      setStageAccessTeam(null);
+      await fetchTeams();
+    } catch (err) {
+      setError(err.response?.data?.message || "Failed to update round access.");
+    } finally {
+      setSaving(false);
+    }
+  };
+
   if (loading) return <Loader label="Loading teams..." />;
 
   return (
@@ -135,6 +173,7 @@ export function TeamsPage() {
           setResetModalTeam(team);
         }}
         onInspectProgress={handleInspectProgress}
+        onManageStageAccess={handleOpenStageAccess}
       />
 
       <Modal
@@ -317,6 +356,112 @@ export function TeamsPage() {
                       ))}
                   </tbody>
                 </table>
+              </div>
+            </div>
+          </div>
+        )}
+      </Modal>
+
+      <Modal
+        open={Boolean(stageAccessTeam)}
+        title={`Testing Round Access: ${stageAccessTeam?.name || ""}`}
+        onClose={() => setStageAccessTeam(null)}
+      >
+        {stageAccessTeam && (
+          <div style={{ display: "flex", flexDirection: "column", gap: "1rem" }}>
+            <p style={{ margin: 0, color: "var(--text-secondary)", fontSize: "0.9rem" }}>
+              Grant temporary round access to <strong>{stageAccessTeam.name}</strong> for testing. Other teams
+              stay completely unaffected under normal event and sequential lock rules.
+            </p>
+
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: "0.65rem" }}>
+              {[
+                { key: "easy", label: "Easy (Puzzle 1)" },
+                { key: "medium", label: "Medium (Rubik's Cube)" },
+                { key: "hard", label: "Hard (Chess)" },
+                { key: "bonus", label: "Bonus (Treasure Chests)" }
+              ].map((item) => {
+                const checked = selectedTestStages.includes(item.key);
+                return (
+                  <label
+                    key={item.key}
+                    style={{
+                      display: "flex",
+                      alignItems: "center",
+                      gap: "0.6rem",
+                      padding: "0.7rem 0.85rem",
+                      borderRadius: "10px",
+                      border: `1px solid ${checked ? "rgba(52, 211, 153, 0.5)" : "rgba(148, 163, 184, 0.25)"}`,
+                      background: checked ? "rgba(16, 185, 129, 0.12)" : "rgba(15, 23, 42, 0.45)",
+                      cursor: "pointer"
+                    }}
+                  >
+                    <input
+                      type="checkbox"
+                      checked={checked}
+                      onChange={() => handleToggleTestStage(item.key)}
+                    />
+                    <span style={{ fontWeight: 600, fontSize: "0.9rem" }}>{item.label}</span>
+                  </label>
+                );
+              })}
+            </div>
+
+            <label
+              style={{
+                display: "flex",
+                alignItems: "center",
+                gap: "0.6rem",
+                padding: "0.7rem 0.85rem",
+                borderRadius: "10px",
+                border: "1px solid rgba(56, 189, 248, 0.3)",
+                background: "rgba(56, 189, 248, 0.08)",
+                cursor: "pointer"
+              }}
+            >
+              <input
+                type="checkbox"
+                checked={bypassEventWait}
+                onChange={(e) => setBypassEventWait(e.target.checked)}
+              />
+              <span style={{ fontSize: "0.88rem" }}>
+                Allow testing even before <strong>Start Event</strong> is clicked
+              </span>
+            </label>
+
+            <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "space-between", gap: "0.65rem", marginTop: "0.25rem" }}>
+              <div style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap" }}>
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  disabled={saving}
+                  onClick={() => handleSaveStageAccess(["easy", "medium", "hard", "bonus"], true)}
+                >
+                  Unlock All 4 Rounds
+                </Button>
+                <Button
+                  type="button"
+                  variant="danger"
+                  size="sm"
+                  disabled={saving}
+                  onClick={() => handleSaveStageAccess([], false)}
+                >
+                  Restore Normal
+                </Button>
+              </div>
+
+              <div style={{ display: "flex", gap: "0.5rem" }}>
+                <Button type="button" variant="secondary" onClick={() => setStageAccessTeam(null)}>
+                  Cancel
+                </Button>
+                <Button
+                  type="button"
+                  disabled={saving}
+                  onClick={() => handleSaveStageAccess(selectedTestStages, bypassEventWait)}
+                >
+                  {saving ? "Saving..." : "Save Access"}
+                </Button>
               </div>
             </div>
           </div>

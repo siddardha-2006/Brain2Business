@@ -13,6 +13,8 @@ import {
   computeStageTimingStats,
   sortLeaderboardRows
 } from "../utils/teamAnalytics.js";
+import { verifyEventResetSecret } from "../controllers/leaderboardController.js";
+import { computeEventRemainingMs, serializeEventStatus } from "../utils/eventLifecycle.js";
 
 test("urlValidator accepts empty URLs and valid HTTPS URLs", () => {
   assert.deepEqual(validateAndNormalizeImageUrl(""), {
@@ -300,6 +302,70 @@ test("answerValidationService evaluates modular text, numeric, and mcq strategie
   });
   assert.equal(hardBlankOkAfter2Wrong.isCorrect, true);
   assert.equal(hardBlankOkAfter2Wrong.awardedScore, 1200);
+
+  // Bonus stage chests award 10,000 Coins with 0 negative penalty on wrong attempts
+  const bonusGameWrong = evaluateAnswer({
+    question: {
+      stage: "bonus",
+      answerType: "game",
+      answerConfig: { gameId: "ceo_logo_match", minScore: 6 }
+    },
+    submittedAnswer: { completed: false, score: 2 },
+    priorWrongAttempts: 3
+  });
+  assert.equal(bonusGameWrong.isCorrect, false);
+  assert.equal(bonusGameWrong.wrongPenaltyCoins, 0);
+  assert.equal(bonusGameWrong.remainingCoins, 10000);
+
+  const bonusGameWin = evaluateAnswer({
+    question: {
+      stage: "bonus",
+      answerType: "game",
+      answerConfig: { gameId: "ceo_logo_match", minScore: 6 }
+    },
+    submittedAnswer: { completed: true, score: 6 },
+    priorWrongAttempts: 3
+  });
+  assert.equal(bonusGameWin.isCorrect, true);
+  assert.equal(bonusGameWin.awardedScore, 10000);
+
+  // Bonus Chest 2 (MCQ) & Chest 3 (2-part table dropdowns): 10,000 Coins, 0 penalty
+  const bonus2Ok = evaluateAnswer({
+    question: {
+      stage: "bonus",
+      answerType: "mcq",
+      answerConfig: {
+        options: [
+          "A) Net profit is growing faster than revenue.",
+          "B) The company's debt has increased.",
+          "C) The company's capital efficiency has improved.",
+          "D) Operating cash flow has declined."
+        ],
+        correctOption: "C) The company's capital efficiency has improved."
+      }
+    },
+    submittedAnswer: "C) The company's capital efficiency has improved.",
+    priorWrongAttempts: 2
+  });
+  assert.equal(bonus2Ok.isCorrect, true);
+  assert.equal(bonus2Ok.awardedScore, 10000);
+
+  const bonus3Ok = evaluateAnswer({
+    question: {
+      stage: "bonus",
+      answerType: "fill_blank",
+      answerConfig: {
+        blanks: [
+          { label: "1", acceptedAnswers: ["C) 22.5%", "22.5%"] },
+          { label: "2", acceptedAnswers: ["B) Operating margin declined", "Operating margin declined"] }
+        ]
+      }
+    },
+    submittedAnswer: ["C) 22.5%", "B) Operating margin declined"],
+    priorWrongAttempts: 1
+  });
+  assert.equal(bonus3Ok.isCorrect, true);
+  assert.equal(bonus3Ok.awardedScore, 10000);
 });
 
 test("urlValidator accepts safe local /assets/ logo paths", () => {
@@ -397,4 +463,58 @@ test("teamAnalytics computes per-question wrong attempts, coins, stage durations
     ranked.map((r) => r.name),
     ["TopCoins", "TieFastest", "TieSlow", "TieMoreWrong"]
   );
+});
+
+test("verifyEventResetSecret validates configured EVENT_RESET_SECRET safely", () => {
+  const prev = process.env.EVENT_RESET_SECRET;
+  try {
+    process.env.EVENT_RESET_SECRET = "MyEventKey!99";
+    assert.equal(verifyEventResetSecret("MyEventKey!99"), true);
+    assert.equal(verifyEventResetSecret("wrong-key"), false);
+    assert.equal(verifyEventResetSecret(""), false);
+  } finally {
+    if (prev === undefined) delete process.env.EVENT_RESET_SECRET;
+    else process.env.EVENT_RESET_SECRET = prev;
+  }
+});
+
+test("eventLifecycle computes countdown remainingMs for 2.5h duration and expiration", () => {
+  const start = new Date("2026-12-15T10:00:00.000Z");
+  const endsAt = new Date(start.getTime() + 150 * 60_000); // 2.5 hours
+
+  const notStarted = serializeEventStatus({ hasStarted: false, durationMinutes: 150 });
+  assert.equal(notStarted.hasStarted, false);
+  assert.equal(notStarted.remainingMs, null);
+
+  const midRemaining = computeEventRemainingMs(
+    { hasStarted: true, isCompleted: false, endsAt },
+    start.getTime() + 30 * 60_000
+  );
+  assert.equal(midRemaining, 120 * 60_000);
+
+  const expiredRemaining = computeEventRemainingMs(
+    { hasStarted: true, isCompleted: false, endsAt },
+    endsAt.getTime() + 5000
+  );
+  assert.equal(expiredRemaining, 0);
+});
+
+test("isStageUnlocked grants per-team testingAccess without affecting normal teams", () => {
+  const normalTeam = {
+    stageStatus: { easy: "available", medium: "locked", hard: "locked", bonus: "locked" },
+    testingAccess: { bypassEventWait: false, unlockedStages: [] }
+  };
+  assert.equal(isStageUnlocked(normalTeam, "easy"), true);
+  assert.equal(isStageUnlocked(normalTeam, "medium"), false);
+  assert.equal(isStageUnlocked(normalTeam, "hard"), false);
+  assert.equal(isStageUnlocked(normalTeam, "bonus"), false);
+
+  const testTeam = {
+    stageStatus: { easy: "available", medium: "locked", hard: "locked", bonus: "available" },
+    testingAccess: { bypassEventWait: true, unlockedStages: ["bonus", "hard"] }
+  };
+  assert.equal(isStageUnlocked(testTeam, "easy"), true);
+  assert.equal(isStageUnlocked(testTeam, "medium"), false);
+  assert.equal(isStageUnlocked(testTeam, "hard"), true);
+  assert.equal(isStageUnlocked(testTeam, "bonus"), true);
 });

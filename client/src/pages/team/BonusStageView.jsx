@@ -283,6 +283,7 @@ export function BonusStageView() {
       <Modal
         open={Boolean(activeQuestion)}
         title={activeQuestion ? `Gold Treasure Box ${selectedIndex + 1}` : ""}
+        maxWidth={activeQuestion?.answerType === "game" ? 780 : 680}
         onClose={handleCloseQuestion}
       >
         {activeQuestion && (

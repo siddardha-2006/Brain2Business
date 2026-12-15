@@ -40,6 +40,10 @@ const teamProgressSchema = new mongoose.Schema(
       ref: "Question",
       default: []
     },
+    testingAccess: {
+      bypassEventWait: { type: Boolean, default: false },
+      unlockedStages: { type: [String], enum: ["easy", "medium", "hard", "bonus"], default: [] }
+    },
     totalScore: {
       type: Number,
       default: 0

@@ -110,6 +110,7 @@ export async function listTeams(req, res) {
       progress: progress
         ? {
             stageStatus: progress.stageStatus,
+            testingAccess: progress.testingAccess || { bypassEventWait: false, unlockedStages: [] },
             completedQuestionCount: progress.completedQuestionIds?.length || 0,
             totalScore: progress.totalScore,
             totalWrongAttempts,
@@ -267,5 +268,62 @@ export async function getTeamProgressForAdmin(req, res) {
     totalWrongAttempts,
     questionBreakdown,
     submissions: allSubmissions.slice(0, 50)
+  });
+}
+
+export async function updateTeamStageAccess(req, res) {
+  const team = await Team.findById(req.params.id);
+  if (!team) {
+    return res.status(404).json({ message: "Team not found." });
+  }
+
+  const { stages = [], bypassEventWait } = req.validatedBody;
+  const progress = await getOrCreateTeamProgress(team._id);
+  const validStages = ["easy", "medium", "hard", "bonus"];
+  const selectedSet = new Set(stages.filter((s) => validStages.includes(s)));
+
+  progress.testingAccess = {
+    bypassEventWait:
+      bypassEventWait !== undefined ? Boolean(bypassEventWait) : selectedSet.size > 0,
+    unlockedStages: Array.from(selectedSet)
+  };
+
+  for (const st of validStages) {
+    if (selectedSet.has(st)) {
+      if (progress.stageStatus[st] === "locked") {
+        progress.stageStatus[st] = "available";
+      }
+    } else if (progress.stageStatus[st] !== "completed") {
+      // Restore normal baseline progression when testing override is removed
+      if (st === "easy") {
+        progress.stageStatus.easy = "available";
+      } else if (st === "medium") {
+        progress.stageStatus.medium =
+          progress.stageStatus.easy === "completed" ? "available" : "locked";
+      } else if (st === "hard") {
+        progress.stageStatus.hard =
+          progress.stageStatus.medium === "completed" ? "available" : "locked";
+      } else if (st === "bonus") {
+        const allMain =
+          progress.stageStatus.easy === "completed" &&
+          progress.stageStatus.medium === "completed" &&
+          progress.stageStatus.hard === "completed";
+        progress.stageStatus.bonus = allMain ? "available" : "locked";
+      }
+    }
+  }
+
+  await progress.save();
+
+  logEvent("admin_update_team_stage_access", {
+    adminId: req.user.id,
+    teamId: String(team._id),
+    unlockedStages: progress.testingAccess.unlockedStages,
+    bypassEventWait: progress.testingAccess.bypassEventWait
+  });
+
+  return res.json({
+    message: `Updated testing round access for ${team.name}.`,
+    progress
   });
 }

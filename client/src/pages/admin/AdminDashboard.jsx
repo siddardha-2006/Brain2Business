@@ -5,14 +5,35 @@ import { useGSAP } from "@gsap/react";
 import { api } from "../../services/api.js";
 import { Loader } from "../../components/common/Loader.jsx";
 import { Button } from "../../components/common/Button.jsx";
+import { Modal } from "../../components/common/Modal.jsx";
 import { LeaderboardTable } from "../../components/admin/LeaderboardTable.jsx";
 import { usePrefersReducedMotion } from "../../hooks/usePrefersReducedMotion.js";
+import { useEventCountdown } from "../../hooks/useEventCountdown.js";
+
+const DURATION_PRESETS = [
+  { label: "30m", minutes: 30 },
+  { label: "1h", minutes: 60 },
+  { label: "1h 30m", minutes: 90 },
+  { label: "2h", minutes: 120 },
+  { label: "2h 30m", minutes: 150 },
+  { label: "3h", minutes: 180 }
+];
 
 export function AdminDashboard() {
   const [overview, setOverview] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
   const [toggling, setToggling] = useState(false);
+  const [resetOpen, setResetOpen] = useState(false);
+  const [resetSecret, setResetSecret] = useState("");
+  const [resetEventName, setResetEventName] = useState("");
+  const [resetError, setResetError] = useState("");
+  const [resetting, setResetting] = useState(false);
+  const [startOpen, setStartOpen] = useState(false);
+  const [startHours, setStartHours] = useState(2);
+  const [startMins, setStartMins] = useState(30);
+  const [starting, setStarting] = useState(false);
   const gridRef = useRef(null);
   const reducedMotion = usePrefersReducedMotion();
 
@@ -27,6 +48,8 @@ export function AdminDashboard() {
       setLoading(false);
     }
   };
+
+  const countdown = useEventCountdown(overview?.eventSettings, loadOverview);
 
   useEffect(() => {
     loadOverview();
@@ -74,6 +97,61 @@ export function AdminDashboard() {
     }
   };
 
+  const openResetModal = () => {
+    setResetSecret("");
+    setResetEventName(overview?.eventSettings?.eventName || "Brain to Business");
+    setResetError("");
+    setResetOpen(true);
+  };
+
+  const openStartModal = () => {
+    const mins = overview?.eventSettings?.durationMinutes || 150;
+    setStartHours(Math.floor(mins / 60));
+    setStartMins(mins % 60);
+    setError("");
+    setStartOpen(true);
+  };
+
+  const handleStartEvent = async (e) => {
+    e.preventDefault();
+    const totalMinutes = Math.max(1, (Number(startHours) || 0) * 60 + (Number(startMins) || 0));
+    setStarting(true);
+    setError("");
+    try {
+      const { data } = await api.post("/admin/start-event", { durationMinutes: totalMinutes });
+      setStartOpen(false);
+      setNotice(data.message || `Event started (${totalMinutes} mins).`);
+      await loadOverview();
+    } catch (err) {
+      setError(err.response?.data?.message || "Failed to start event.");
+    } finally {
+      setStarting(false);
+    }
+  };
+
+  const handleResetEvent = async (e) => {
+    e.preventDefault();
+    setResetError("");
+    setResetting(true);
+    try {
+      const payload = { secretKey: resetSecret };
+      if (resetEventName.trim()) {
+        payload.eventName = resetEventName.trim();
+      }
+      const { data } = await api.post("/admin/reset-event", payload);
+      setResetOpen(false);
+      setResetSecret("");
+      setNotice(
+        `${data.message} (${data.teamsReset} teams reset, ${data.submissionsCleared} submissions cleared.)`
+      );
+      await loadOverview();
+    } catch (err) {
+      setResetError(err.response?.data?.message || "Failed to reset event.");
+    } finally {
+      setResetting(false);
+    }
+  };
+
   if (loading) return <Loader label="Loading admin overview..." />;
 
   return (
@@ -88,6 +166,19 @@ export function AdminDashboard() {
 
         {overview && (
           <div style={{ display: "flex", alignItems: "center", gap: "0.75rem", flexWrap: "wrap" }}>
+            {!overview.eventSettings.hasStarted ? (
+              <>
+                <span className="badge badge--warning">Waiting to Start</span>
+                <Button variant="primary" size="sm" onClick={openStartModal}>
+                  Start Event
+                </Button>
+              </>
+            ) : !overview.eventSettings.isCompleted ? (
+              <span className="badge badge--available mono">
+                Live · Ends in {countdown.formatted}
+              </span>
+            ) : null}
+
             <span className={`badge ${overview.eventSettings.isActive ? "badge--completed" : "badge--warning"}`}>
               Event: {overview.eventSettings.isActive ? "Active" : "Paused"}
             </span>
@@ -105,11 +196,19 @@ export function AdminDashboard() {
             >
               {overview.eventSettings.isCompleted ? "Reopen Event" : "Complete Event"}
             </Button>
+            <Button variant="danger" size="sm" onClick={openResetModal}>
+              Reset Event
+            </Button>
           </div>
         )}
       </div>
 
       {error && <div className="alert alert--error">{error}</div>}
+      {notice && (
+        <div className="alert alert--success" role="status">
+          {notice}
+        </div>
+      )}
 
       {overview && (
         <>
@@ -191,6 +290,138 @@ export function AdminDashboard() {
           </div>
         </>
       )}
+
+      <Modal
+        open={startOpen}
+        title="Start Event & Set Duration"
+        onClose={() => !starting && setStartOpen(false)}
+      >
+        <form onSubmit={handleStartEvent}>
+          <p style={{ marginTop: 0, color: "var(--text-secondary)", fontSize: "0.9rem" }}>
+            Starting the event unlocks Stage 1 (Easy) for all waiting teams and begins the live auto-completion
+            countdown.
+          </p>
+
+          <div style={{ display: "flex", gap: "0.45rem", flexWrap: "wrap", marginBottom: "1rem" }}>
+            {DURATION_PRESETS.map((preset) => {
+              const active = Number(startHours) * 60 + Number(startMins) === preset.minutes;
+              return (
+                <Button
+                  key={preset.minutes}
+                  type="button"
+                  size="sm"
+                  variant={active ? "primary" : "secondary"}
+                  onClick={() => {
+                    setStartHours(Math.floor(preset.minutes / 60));
+                    setStartMins(preset.minutes % 60);
+                  }}
+                >
+                  {preset.label}
+                </Button>
+              );
+            })}
+          </div>
+
+          <div className="grid grid--2" style={{ gap: "0.85rem", marginBottom: "1rem" }}>
+            <div className="field" style={{ marginBottom: 0 }}>
+              <label htmlFor="start-hours">Hours</label>
+              <input
+                id="start-hours"
+                type="number"
+                min={0}
+                max={24}
+                className="input mono"
+                value={startHours}
+                onChange={(e) => setStartHours(e.target.value)}
+                required
+              />
+            </div>
+            <div className="field" style={{ marginBottom: 0 }}>
+              <label htmlFor="start-mins">Minutes</label>
+              <input
+                id="start-mins"
+                type="number"
+                min={0}
+                max={59}
+                className="input mono"
+                value={startMins}
+                onChange={(e) => setStartMins(e.target.value)}
+                required
+              />
+            </div>
+          </div>
+
+          <div style={{ marginBottom: "1.1rem", fontSize: "0.85rem", color: "var(--text-secondary)" }}>
+            Total duration:{" "}
+            <strong className="mono" style={{ color: "var(--accent-primary)" }}>
+              {Math.max(1, (Number(startHours) || 0) * 60 + (Number(startMins) || 0))} minutes
+            </strong>{" "}
+            before event auto-completes.
+          </div>
+
+          <div style={{ display: "flex", justifyContent: "flex-end", gap: "0.75rem" }}>
+            <Button variant="secondary" onClick={() => setStartOpen(false)} disabled={starting}>
+              Cancel
+            </Button>
+            <Button type="submit" disabled={starting}>
+              {starting ? "Starting Event..." : "Launch Event Now"}
+            </Button>
+          </div>
+        </form>
+      </Modal>
+
+      <Modal
+        open={resetOpen}
+        title="Reset Event & All Teams Progress"
+        onClose={() => !resetting && setResetOpen(false)}
+      >
+        <form onSubmit={handleResetEvent}>
+          <div className="alert alert--error" style={{ marginBottom: "1rem" }}>
+            This permanently clears all team submissions, Coin scores, wrong attempts, and level solve times,
+            unlocks Stage 1 (Easy) from the beginning for every team, and starts a fresh active event.
+          </div>
+
+          {resetError && (
+            <div className="alert alert--error" style={{ marginBottom: "1rem" }} role="alert">
+              {resetError}
+            </div>
+          )}
+
+          <div className="field">
+            <label htmlFor="reset-event-name">New Event Name (optional)</label>
+            <input
+              id="reset-event-name"
+              className="input"
+              value={resetEventName}
+              onChange={(e) => setResetEventName(e.target.value)}
+              placeholder="Brain to Business"
+            />
+          </div>
+
+          <div className="field">
+            <label htmlFor="reset-event-secret">Event Reset Secret Key</label>
+            <input
+              id="reset-event-secret"
+              type="password"
+              className="input mono"
+              autoComplete="off"
+              value={resetSecret}
+              onChange={(e) => setResetSecret(e.target.value)}
+              placeholder="Enter secret key to confirm reset"
+              required
+            />
+          </div>
+
+          <div style={{ display: "flex", justifyContent: "flex-end", gap: "0.75rem" }}>
+            <Button variant="secondary" onClick={() => setResetOpen(false)} disabled={resetting}>
+              Cancel
+            </Button>
+            <Button type="submit" variant="danger" disabled={resetting}>
+              {resetting ? "Resetting Event..." : "Confirm & Start New Event"}
+            </Button>
+          </div>
+        </form>
+      </Modal>
     </div>
   );
 }

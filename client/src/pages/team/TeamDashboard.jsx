@@ -86,6 +86,7 @@ export function TeamDashboard() {
   const reducedMotion = usePrefersReducedMotion();
 
   const [progress, setProgress] = useState(null);
+  const [localEvent, setLocalEvent] = useState(null);
   const [team, setTeam] = useState(null);
   const [loading, setLoading] = useState(true);
   const [lockNotice, setLockNotice] = useState("");
@@ -106,6 +107,7 @@ export function TeamDashboard() {
       ]);
       setTeam(meRes.data.team || null);
       setProgress(progRes.data.progress || null);
+      setLocalEvent(progRes.data.event || null);
     } catch {
       setProgress({
         stageStatus: { easy: "available", medium: "locked", hard: "locked", bonus: "locked" },
@@ -116,6 +118,15 @@ export function TeamDashboard() {
       setLoading(false);
     }
   }, []);
+
+  const activeEvent = outletCtx?.event || localEvent;
+  const countdown = outletCtx?.countdown;
+  const testUnlockedStages = progress?.testingAccess?.unlockedStages || [];
+  const hasTestBypass = Boolean(
+    progress?.testingAccess?.bypassEventWait || testUnlockedStages.length > 0
+  );
+  const waitingToStart = activeEvent ? !activeEvent.hasStarted && !hasTestBypass : false;
+  const eventEnded = Boolean(activeEvent?.isCompleted);
 
   useEffect(() => {
     loadData();
@@ -134,16 +145,23 @@ export function TeamDashboard() {
 
   const getNodeState = useCallback(
     (key) => {
+      if (waitingToStart) {
+        return "locked";
+      }
       if (key === "victory") {
         const allDone = ["easy", "medium", "hard", "bonus"].every((s) => stageStatus[s] === "completed");
         return allDone ? "available" : "locked";
       }
+      if (testUnlockedStages.includes(key) && stageStatus[key] !== "completed") {
+        return "available";
+      }
       return stageStatus[key] || (key === "easy" ? "available" : "locked");
     },
-    [stageStatus]
+    [stageStatus, testUnlockedStages, waitingToStart]
   );
 
   const frontierIdx = (() => {
+    if (waitingToStart) return 0;
     if (getNodeState("victory") === "available") return 4;
     for (let i = 3; i >= 0; i--) {
       const st = getNodeState(EXPEDITION_NODES[i].key);
@@ -287,6 +305,24 @@ export function TeamDashboard() {
   }, [loading, progress, frontierIdx, account?.id, runClimbAnimation]);
 
   const handleNodeClick = (node, idx) => {
+    if (waitingToStart) {
+      setLockNotice("Waiting for the Event Admin to start the competition.");
+      if (lockTimerRef.current) clearTimeout(lockTimerRef.current);
+      lockTimerRef.current = setTimeout(() => setLockNotice(""), 3000);
+      const nodeEl = nodeRefs.current[idx];
+      if (nodeEl && !reducedMotion) {
+        gsap.fromTo(nodeEl, { x: -8 }, { x: 0, duration: 0.36, ease: "elastic.out(1.2, 0.3)" });
+      }
+      return;
+    }
+
+    if (eventEnded && node.key !== "victory") {
+      setLockNotice("Event time has ended. Competition is completed.");
+      if (lockTimerRef.current) clearTimeout(lockTimerRef.current);
+      lockTimerRef.current = setTimeout(() => setLockNotice(""), 3000);
+      return;
+    }
+
     const status = getNodeState(node.key);
     if (status === "locked") {
       setLockNotice(node.lockHint);
@@ -318,8 +354,59 @@ export function TeamDashboard() {
   const displayTeam = team || account;
   const activeNode = EXPEDITION_NODES[frontierIdx];
 
+  const durationLabel = (() => {
+    const mins = activeEvent?.durationMinutes || 150;
+    const h = Math.floor(mins / 60);
+    const m = mins % 60;
+    return h > 0 ? (m > 0 ? `${h}h ${m}m` : `${h}h`) : `${m}m`;
+  })();
+
   return (
     <div className="b2b-immersive-map">
+      {activeEvent && (
+        <div
+          className={`b2b-map-event-banner ${
+            waitingToStart
+              ? "b2b-map-event-banner--waiting"
+              : eventEnded
+                ? "b2b-map-event-banner--ended"
+                : countdown?.isUrgent
+                  ? "b2b-map-event-banner--urgent"
+                  : ""
+          }`}
+          role="status"
+        >
+          {waitingToStart ? (
+            <>
+              <span className="ra-live-dot" style={{ background: "#fbbf24", boxShadow: "0 0 12px #fbbf24" }} />
+              <span>
+                Waiting for Admin to Start Event · Planned Duration:{" "}
+                <strong className="mono">{durationLabel}</strong>
+              </span>
+            </>
+          ) : !activeEvent?.hasStarted && hasTestBypass ? (
+            <>
+              <span className="ra-live-dot" style={{ background: "#38bdf8", boxShadow: "0 0 12px #38bdf8" }} />
+              <span>
+                Testing Access Enabled · Other teams still waiting for Admin Start
+              </span>
+            </>
+          ) : eventEnded ? (
+            <span>Event Completed · Time&apos;s Up!</span>
+          ) : (
+            <>
+              <span className="ra-live-dot" />
+              <span>
+                Time Left:{" "}
+                <strong className="mono" style={{ fontSize: "0.95rem" }}>
+                  {countdown?.formatted || "00:00:00"}
+                </strong>
+              </span>
+            </>
+          )}
+        </div>
+      )}
+
       {lockNotice && (
         <div className="alert alert--error b2b-map-toast" role="status">
           {lockNotice}

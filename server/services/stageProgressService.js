@@ -37,6 +37,9 @@ export async function getOrCreateTeamProgress(teamId) {
  */
 export function isStageUnlocked(progress, stage) {
   if (!progress?.stageStatus) return false;
+  if (Array.isArray(progress?.testingAccess?.unlockedStages) && progress.testingAccess.unlockedStages.includes(stage)) {
+    return true;
+  }
   const status = progress.stageStatus[stage];
   return status === "available" || status === "completed";
 }
@@ -130,6 +133,8 @@ export async function syncStageProgression(progress) {
     }
   };
 
+  const testUnlocked = new Set(progress?.testingAccess?.unlockedStages || []);
+
   // Easy
   if (isStageComplete("easy")) {
     markStageCompleted("easy");
@@ -142,7 +147,7 @@ export async function syncStageProgression(progress) {
   }
 
   // Medium
-  if (progress.stageStatus.easy === "completed" && isStageComplete("medium")) {
+  if ((progress.stageStatus.easy === "completed" || testUnlocked.has("medium")) && isStageComplete("medium")) {
     markStageCompleted("medium");
     if (progress.stageStatus.hard === "locked") {
       progress.stageStatus.hard = "available";
@@ -151,17 +156,17 @@ export async function syncStageProgression(progress) {
   }
 
   // Hard
-  if (progress.stageStatus.medium === "completed" && isStageComplete("hard")) {
+  if ((progress.stageStatus.medium === "completed" || testUnlocked.has("hard")) && isStageComplete("hard")) {
     markStageCompleted("hard");
   }
 
-  // Bonus unlocks ONLY after Easy, Medium, and Hard are ALL completed
+  // Bonus unlocks ONLY after Easy, Medium, and Hard are ALL completed (or granted testing access)
   const allMainCompleted =
     progress.stageStatus.easy === "completed" &&
     progress.stageStatus.medium === "completed" &&
     progress.stageStatus.hard === "completed";
 
-  if (allMainCompleted) {
+  if (allMainCompleted || testUnlocked.has("bonus")) {
     if (progress.stageStatus.bonus === "locked") {
       progress.stageStatus.bonus = "available";
       unlockedStages.push("bonus");

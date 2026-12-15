@@ -7,6 +7,7 @@ import { Question } from "../models/Question.js";
 import { TeamProgress } from "../models/TeamProgress.js";
 import { EventSettings } from "../models/EventSettings.js";
 import { getAdminLeaderboard } from "../services/leaderboardService.js";
+import { getSyncedEventSettings, serializeEventStatus } from "../utils/eventLifecycle.js";
 import { logEvent } from "../utils/logger.js";
 
 const BCRYPT_ROUNDS = 12;
@@ -343,7 +344,7 @@ export async function getRoomProgressForAdmin(req, res) {
  */
 export async function getRoomAdminBoard(req, res) {
   const [settings, board] = await Promise.all([
-    EventSettings.findOne().lean(),
+    getSyncedEventSettings(),
     buildRoomProgressBoard(req.user.roomId, { includeCoins: false })
   ]);
 
@@ -357,11 +358,7 @@ export async function getRoomAdminBoard(req, res) {
     : [];
 
   return res.json({
-    eventSettings: settings || {
-      eventName: "Brain to Business",
-      isActive: true,
-      isCompleted: false
-    },
+    eventSettings: serializeEventStatus(settings),
     leaderboardUnlocked: eventCompleted,
     board,
     roomLeaderboard

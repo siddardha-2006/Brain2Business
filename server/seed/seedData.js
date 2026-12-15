@@ -556,19 +556,93 @@ function buildSeedQuestions() {
 
   const bonus = [
     {
-      title: "Founder's Endgame I",
+      title: "Corporate Leadership Match",
       questionText:
-        "Bonus Puzzle 1: Reconcile CAC payback, cash conversion cycle, and enterprise SLA exposure into one board-level KPI dashboard."
+        "Match all 6 company logos (Infosys, TCS, HCLTech, Wipro, Netflix, Amazon) with their CEO photo and name to unlock Treasure Chest 1.",
+      answerType: "game",
+      answerConfig: {
+        gameId: "ceo_logo_match",
+        instructions:
+          "Flip 2 cards at a time to pair each company logo with its CEO. Mismatched cards flip back automatically. No negative points!",
+        pairsCount: 6
+      },
+      points: 10000,
+      wrongPenalty: 0
     },
     {
-      title: "Founder's Endgame II",
+      title: "Capital Efficiency Audit",
       questionText:
-        "Bonus Puzzle 2: A competitor slashes prices 40% to buy market share. Formulate the non-price counter-positioning move."
+        "Review the company's reported financial metrics in the table below. Which statement is incorrect?",
+      answerType: "mcq",
+      answerConfig: {
+        tables: [
+          {
+            caption: "Reported Financial Performance",
+            headers: ["Financial Metric", "Reported Growth / Trend"],
+            rows: [
+              ["Revenue Growth", "25%"],
+              ["Net Profit Growth", "40%"],
+              ["Debt Growth", "50%"],
+              ["ROCE (Return on Capital Employed)", "18% → 14%"],
+              ["Operating Cash Flow", "₹200 crore → ₹120 crore"]
+            ]
+          }
+        ],
+        options: [
+          "A) Net profit is growing faster than revenue.",
+          "B) The company's debt has increased.",
+          "C) The company's capital efficiency has improved.",
+          "D) Operating cash flow has declined."
+        ],
+        correctOption: "C) The company's capital efficiency has improved."
+      },
+      points: 10000,
+      wrongPenalty: 0
     },
     {
-      title: "Founder's Endgame III",
+      title: "Multi-Year CAGR & Margin Analysis",
       questionText:
-        "Bonus Puzzle 3 (Finale): Synthesize unit economics, moat durability, and capital efficiency into the winning B2B growth thesis."
+        "Examine the 3-year financial performance table below and answer both questions:",
+      answerType: "fill_blank",
+      answerConfig: {
+        tables: [
+          {
+            caption: "Sample Company Financial Data (All figures hypothetical, in ₹ crore)",
+            headers: ["Financial Metric", "FY23", "FY24", "FY25"],
+            rows: [
+              ["Sales", "1,000", "1,200", "1,500"],
+              ["Operating Profit", "180", "240", "300"],
+              ["Net Profit", "100", "144", "180"],
+              ["Borrowings", "400", "350", "300"],
+              ["Cash Flow from Operations", "120", "100", "220"],
+              ["ROE", "15%", "18%", "20%"],
+              ["ROCE", "16%", "19%", "22%"],
+              ["P/E Ratio", "25", "28", "30"]
+            ]
+          }
+        ],
+        blanks: [
+          {
+            label: "1) Approximate 2-Year Sales CAGR",
+            prompt: "Sales increased from ₹1,000 crore to ₹1,500 crore over two years (FY23–FY25). What is the approximate CAGR?",
+            choices: ["A) 15.5%", "B) 18.2%", "C) 22.5%", "D) 25%"],
+            acceptedAnswers: ["C) 22.5%", "22.5%", "C"]
+          },
+          {
+            label: "2) Operating Profit (+25%) vs Sales (+40%)",
+            prompt: "A company's operating profit grows by 25%, but sales grow by 40%. What does this indicate?",
+            choices: [
+              "A) Operating margin improved",
+              "B) Operating margin declined",
+              "C) Net profit doubled",
+              "D) Debt increased"
+            ],
+            acceptedAnswers: ["B) Operating margin declined", "Operating margin declined", "B"]
+          }
+        ]
+      },
+      points: 10000,
+      wrongPenalty: 0
     }
   ];
 
@@ -599,17 +673,21 @@ function buildSeedQuestions() {
                 ? 1000
                 : stage === "hard"
                   ? 1500
-                  : null,
+                  : stage === "bonus"
+                    ? 10000
+                    : null,
         wrongPenalty:
           item.wrongPenalty !== undefined
             ? item.wrongPenalty
-            : stage === "hard"
-              ? 150
-              : hasOptionSelection
-                ? stage === "medium"
-                  ? 100
-                  : 50
-                : 0,
+            : stage === "bonus"
+              ? 0
+              : stage === "hard"
+                ? 150
+                : hasOptionSelection
+                  ? stage === "medium"
+                    ? 100
+                    : 50
+                  : 0,
         status: "published"
       };
     });
@@ -650,6 +728,11 @@ export async function runDevSeed() {
     {
       eventName: "Brain to Business",
       isActive: true,
+      hasStarted: false,
+      isCompleted: false,
+      durationMinutes: 150,
+      startedAt: null,
+      endsAt: null,
       stageOrder: ["easy", "medium", "hard", "bonus"],
       scoringStatus: "pending_event_rules"
     },

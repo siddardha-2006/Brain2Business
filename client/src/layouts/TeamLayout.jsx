@@ -11,6 +11,7 @@ import { DimensionPortal } from "../components/common/DimensionPortal.jsx";
 import { B2BLogo } from "../components/branding/B2BLogo.jsx";
 import { SafeImage } from "../components/common/SafeImage.jsx";
 import { useAuth } from "../context/AuthContext.jsx";
+import { useEventCountdown } from "../hooks/useEventCountdown.js";
 import { api } from "../services/api.js";
 import { STAGE_META } from "../utils/stageMeta.js";
 
@@ -117,6 +118,7 @@ export function TeamLayout() {
 
   const [team, setTeam] = useState(null);
   const [progress, setProgress] = useState(null);
+  const [eventInfo, setEventInfo] = useState(null);
   const [portalState, setPortalState] = useState({
     active: false,
     targetTheme: stageTheme,
@@ -137,14 +139,24 @@ export function TeamLayout() {
       ]);
       setTeam(meRes.data.team || null);
       setProgress(progRes.data.progress || null);
+      setEventInfo(progRes.data.event || null);
     } catch {
       // Handled gracefully by auth/stage guards
     }
   }, []);
 
+  const countdown = useEventCountdown(eventInfo, refreshProgress);
+
   useEffect(() => {
     refreshProgress();
   }, [refreshProgress, location.pathname]);
+
+  // Poll while waiting for Admin to start the event (5s) or periodically while live (30s)
+  useEffect(() => {
+    const intervalMs = eventInfo && !eventInfo.hasStarted ? 5000 : 30000;
+    const timer = setInterval(refreshProgress, intervalMs);
+    return () => clearInterval(timer);
+  }, [eventInfo?.hasStarted, refreshProgress]);
 
   useEffect(() => {
     return () => {
@@ -418,6 +430,10 @@ export function TeamLayout() {
   );
   const stageSolved = progress?.completedCounts?.[stageTheme] ?? 0;
   const stageTotal = progress?.questionCounts?.[stageTheme] ?? 0;
+  const hasTestBypass = Boolean(
+    progress?.testingAccess?.bypassEventWait ||
+      (progress?.testingAccess?.unlockedStages?.length || 0) > 0
+  );
 
   return (
     <div className="arena-shell jigsaw-viewport" data-stage-theme={stageTheme}>
@@ -487,8 +503,35 @@ export function TeamLayout() {
             <CurrentLevelIcon stageTheme={stageTheme} />
           </div>
 
-          {/* Solved Count */}
+          {/* Solved Count + Live Event Countdown */}
           <div className="team-navbar__right">
+            {eventInfo && (
+              <div
+                className={`team-navbar__timer ${
+                  countdown.isUrgent ? "team-navbar__timer--urgent" : ""
+                }`}
+                data-portal-item
+                title="Event Time Remaining"
+              >
+                <span className="team-navbar__label">
+                  {!eventInfo.hasStarted
+                    ? "Status"
+                    : eventInfo.isCompleted
+                      ? "Event Status"
+                      : "Time Left"}
+                </span>
+                <strong className="mono">
+                  {!eventInfo.hasStarted
+                    ? hasTestBypass
+                      ? "Test Mode"
+                      : "Waiting"
+                    : eventInfo.isCompleted
+                      ? "Time Up"
+                      : countdown.formatted}
+                </strong>
+              </div>
+            )}
+
             <div className="team-navbar__solved" data-portal-item title="Questions solved">
               <span className="team-navbar__label">Questions Solved</span>
               <strong className="mono">
@@ -506,7 +549,7 @@ export function TeamLayout() {
       </header>
 
       <main ref={mainRef} className={`team-stage-main ${stageTheme === "map" ? "team-stage-main--map" : ""}`}>
-        <Outlet context={{ refreshProgress, navigateWithPortal }} />
+        <Outlet context={{ refreshProgress, navigateWithPortal, event: eventInfo, countdown }} />
       </main>
 
       <DimensionPortal

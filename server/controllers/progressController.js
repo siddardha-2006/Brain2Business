@@ -13,6 +13,7 @@ import {
 } from "../services/stageProgressService.js";
 import { logEvent } from "../utils/logger.js";
 import { shuffleQuestionsForTeam } from "../utils/questionShuffle.js";
+import { getSyncedEventSettings, serializeEventStatus } from "../utils/eventLifecycle.js";
 
 /**
  * Strips server-private fields (answerConfig) from any question sent to a team.
@@ -80,11 +81,41 @@ function sanitizeQuestionForTeam(question, completedSet, latestSubmissionMap) {
 }
 
 async function ensureEventActive() {
-  let settings = await EventSettings.findOne().lean();
-  if (!settings) {
-    settings = await EventSettings.create({ eventName: "Brain to Business", isActive: true });
+  return getSyncedEventSettings();
+}
+
+function getEventBlockError(settings, progress = null, stage = null) {
+  const hasTestBypass = Boolean(
+    progress?.testingAccess?.bypassEventWait ||
+      (stage && progress?.testingAccess?.unlockedStages?.includes(stage))
+  );
+  if (!settings?.hasStarted && !hasTestBypass) {
+    return {
+      status: 403,
+      body: {
+        message: "Waiting for the Event Admin to start the event.",
+        waitingForStart: true
+      }
+    };
   }
-  return settings;
+  if (settings?.isCompleted) {
+    return {
+      status: 403,
+      body: {
+        message: "Event time has ended. The competition is now completed.",
+        eventCompleted: true
+      }
+    };
+  }
+  if (!settings?.isActive) {
+    return {
+      status: 403,
+      body: {
+        message: "The event is currently paused or inactive."
+      }
+    };
+  }
+  return null;
 }
 
 export async function getOwnTeamProfile(req, res) {
@@ -125,16 +156,16 @@ export async function getOwnProgress(req, res) {
   }
 
   return res.json({
-    event: {
-      eventName: settings.eventName,
-      isActive: settings.isActive,
-      scoringStatus: settings.scoringStatus
-    },
+    event: serializeEventStatus(settings),
     progress: {
       stageStatus: progress.stageStatus,
       completedQuestionIds: progress.completedQuestionIds,
       questionCounts: countByStage,
-      completedCounts: completedByStage
+      completedCounts: completedByStage,
+      testingAccess: {
+        bypassEventWait: Boolean(progress?.testingAccess?.bypassEventWait),
+        unlockedStages: progress?.testingAccess?.unlockedStages || []
+      }
     }
   });
 }
@@ -155,11 +186,11 @@ export async function getStageQuestions(req, res) {
   }
 
   const settings = await ensureEventActive();
-  if (!settings.isActive) {
-    return res.status(403).json({ message: "The event is currently paused or inactive." });
-  }
-
   const progress = await getOrCreateTeamProgress(req.user.id);
+  const blockErr = getEventBlockError(settings, progress, stage);
+  if (blockErr) {
+    return res.status(blockErr.status).json(blockErr.body);
+  }
   if (!isStageUnlocked(progress, stage)) {
     return res.status(403).json({
       message: getStageLockReason(stage),
@@ -183,7 +214,8 @@ export async function getStageQuestions(req, res) {
     .sort({ order: 1, createdAt: 1 })
     .lean();
 
-  const questions = shuffleQuestionsForTeam(rawQuestions, req.user.id, stage);
+  const questions =
+    stage === "bonus" ? rawQuestions : shuffleQuestionsForTeam(rawQuestions, req.user.id, stage);
 
   const questionIds = questions.map((q) => q._id);
   const submissions = await Submission.find({
@@ -215,10 +247,6 @@ export async function getStageQuestions(req, res) {
 
 export async function getSingleTeamQuestion(req, res) {
   const settings = await ensureEventActive();
-  if (!settings.isActive) {
-    return res.status(403).json({ message: "The event is currently paused or inactive." });
-  }
-
   const question = await Question.findOne({ _id: req.params.id, status: "published" })
     .select("+answerConfig")
     .lean();
@@ -228,6 +256,10 @@ export async function getSingleTeamQuestion(req, res) {
   }
 
   const progress = await getOrCreateTeamProgress(req.user.id);
+  const blockErr = getEventBlockError(settings, progress, question.stage);
+  if (blockErr) {
+    return res.status(blockErr.status).json(blockErr.body);
+  }
   if (!isStageUnlocked(progress, question.stage)) {
     return res.status(403).json({
       message: getStageLockReason(question.stage),
@@ -253,10 +285,6 @@ export async function getSingleTeamQuestion(req, res) {
 
 export async function submitTeamAnswer(req, res) {
   const settings = await ensureEventActive();
-  if (!settings.isActive) {
-    return res.status(403).json({ message: "The event is currently paused or inactive." });
-  }
-
   const question = await Question.findOne({ _id: req.params.id, status: "published" })
     .select("+answerConfig")
     .lean();
@@ -266,6 +294,10 @@ export async function submitTeamAnswer(req, res) {
   }
 
   const progress = await getOrCreateTeamProgress(req.user.id);
+  const blockErr = getEventBlockError(settings, progress, question.stage);
+  if (blockErr) {
+    return res.status(blockErr.status).json(blockErr.body);
+  }
   if (!isStageUnlocked(progress, question.stage)) {
     return res.status(403).json({
       message: getStageLockReason(question.stage),

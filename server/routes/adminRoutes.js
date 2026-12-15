@@ -7,7 +7,8 @@ import {
   getTeamProgressForAdmin,
   listTeams,
   resetTeamPassword,
-  updateTeam
+  updateTeam,
+  updateTeamStageAccess
 } from "../controllers/teamController.js";
 import {
   archiveOrDeleteQuestion,
@@ -19,6 +20,8 @@ import {
 import {
   getAdminOverview,
   getLeaderboard,
+  resetEventProgress,
+  startEvent,
   updateEventSettings
 } from "../controllers/leaderboardController.js";
 import {
@@ -85,7 +88,17 @@ const updateQuestionSchema = createQuestionSchema.partial();
 const eventSettingsSchema = z.object({
   eventName: z.string().trim().min(1).max(120).optional(),
   isActive: z.boolean().optional(),
-  isCompleted: z.boolean().optional()
+  isCompleted: z.boolean().optional(),
+  durationMinutes: z.coerce.number().int().min(1).max(1440).optional()
+});
+
+const startEventSchema = z.object({
+  durationMinutes: z.coerce.number().int().min(1).max(1440).optional()
+});
+
+const resetEventSchema = z.object({
+  secretKey: z.string().trim().min(1, "Secret key is required.").max(128),
+  eventName: z.string().trim().min(1).max(120).optional()
 });
 
 const createRoomSchema = z.object({
@@ -120,9 +133,16 @@ const updateRoomAdminSchema = z.object({
   isActive: z.boolean().optional()
 });
 
+const teamStageAccessSchema = z.object({
+  stages: z.array(z.enum(["easy", "medium", "hard", "bonus"])).max(4),
+  bypassEventWait: z.boolean().optional()
+});
+
 // Overview & Event Settings
 router.get("/overview", getAdminOverview);
 router.patch("/settings", validateBody(eventSettingsSchema), updateEventSettings);
+router.post("/start-event", validateBody(startEventSchema), startEvent);
+router.post("/reset-event", validateBody(resetEventSchema), resetEventProgress);
 
 // Rooms & Room Admins
 router.get("/rooms", listRooms);
@@ -143,6 +163,7 @@ router.patch("/teams/:id", validateBody(updateTeamSchema), updateTeam);
 router.delete("/teams/:id", deactivateOrDeleteTeam);
 router.post("/teams/:id/reset-password", validateBody(resetPasswordSchema), resetTeamPassword);
 router.get("/teams/:id/progress", getTeamProgressForAdmin);
+router.put("/teams/:id/stage-access", validateBody(teamStageAccessSchema), updateTeamStageAccess);
 
 // Questions
 router.post("/questions", validateBody(createQuestionSchema), createQuestion);

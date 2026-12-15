@@ -27,22 +27,26 @@ export function resolveQuestionScoring(question = {}, priorWrongAttempts = 0) {
           ? 1000
           : stage === "hard"
             ? 1500
-            : 0;
+            : stage === "bonus"
+              ? 10000
+              : 0;
 
   const isOptionSelecting =
     type === "mcq" || type === "multi_mcq" || hasOptions || hasPerBlankChoices;
   const wrongPenaltyCoins =
-    stage === "hard"
-      ? question?.wrongPenalty !== undefined && question?.wrongPenalty !== null && Number(question.wrongPenalty) > 0
-        ? Number(question.wrongPenalty)
-        : 150
-      : question?.wrongPenalty !== undefined && question?.wrongPenalty !== null
-        ? Number(question.wrongPenalty)
-        : isOptionSelecting
-          ? stage === "medium"
-            ? 100
-            : 50
-          : 0;
+    stage === "bonus"
+      ? 0
+      : stage === "hard"
+        ? question?.wrongPenalty !== undefined && question?.wrongPenalty !== null && Number(question.wrongPenalty) > 0
+          ? Number(question.wrongPenalty)
+          : 150
+        : question?.wrongPenalty !== undefined && question?.wrongPenalty !== null
+          ? Number(question.wrongPenalty)
+          : isOptionSelecting
+            ? stage === "medium"
+              ? 100
+              : 50
+            : 0;
 
   const wrongCount = Math.max(0, Number(priorWrongAttempts) || 0);
   const remainingCoins = Math.max(0, rewardCoins - wrongCount * wrongPenaltyCoins);

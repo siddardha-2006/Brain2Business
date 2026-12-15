@@ -3,6 +3,7 @@ import gsap from "gsap";
 import { useGSAP } from "@gsap/react";
 import { SafeImage } from "../common/SafeImage.jsx";
 import { Button } from "../common/Button.jsx";
+import { CeoLogoMemoryGame } from "./CeoLogoMemoryGame.jsx";
 import { usePrefersReducedMotion } from "../../hooks/usePrefersReducedMotion.js";
 
 const TYPE_LABELS = {
@@ -227,8 +228,14 @@ export function QuestionViewer({ question, onSubmit, submitting, feedback }) {
           gap: "0.9rem"
         }}
       >
-        {/* Single Choice MCQ */}
-        {type === "mcq" && Array.isArray(question.options) && question.options.length > 0 ? (
+        {/* Interactive Game Challenge */}
+        {type === "game" && question.gameConfig?.gameId === "ceo_logo_match" ? (
+          <CeoLogoMemoryGame
+            isSolved={isLockedSolved}
+            submitting={submitting}
+            onComplete={(gameResult) => onSubmit?.(question._id, gameResult)}
+          />
+        ) : type === "mcq" && Array.isArray(question.options) && question.options.length > 0 ? (
           <div style={{ display: "flex", flexDirection: "column", gap: "0.5rem", textAlign: "left" }}>
             <span style={{ fontSize: "0.84rem", fontWeight: 600, color: "var(--text-secondary)", textAlign: "center" }}>
               Choose the correct answer
@@ -368,11 +375,11 @@ export function QuestionViewer({ question, onSubmit, submitting, feedback }) {
             <div className="alert alert--success" style={{ width: "100%", fontWeight: 600 }} role="status">
               Correctly solved! This question is locked and does not accept another answer.
             </div>
-          ) : (
+          ) : type !== "game" ? (
             <Button type="submit" disabled={submitting || !canSubmit} style={{ minWidth: 180 }}>
               {submitting ? "Verifying..." : "Submit Answer"}
             </Button>
-          )}
+          ) : null}
         </div>
       </form>
 

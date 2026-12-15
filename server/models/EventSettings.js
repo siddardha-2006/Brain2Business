@@ -11,9 +11,27 @@ const eventSettingsSchema = new mongoose.Schema(
       type: Boolean,
       default: true
     },
+    hasStarted: {
+      type: Boolean,
+      default: false
+    },
     isCompleted: {
       type: Boolean,
       default: false
+    },
+    durationMinutes: {
+      type: Number,
+      default: 150,
+      min: 1,
+      max: 1440
+    },
+    startedAt: {
+      type: Date,
+      default: null
+    },
+    endsAt: {
+      type: Date,
+      default: null
     },
     stageOrder: {
       type: [String],

@@ -7,7 +7,8 @@ export function TeamTable({
   onEdit,
   onToggleActive,
   onResetPassword,
-  onInspectProgress
+  onInspectProgress,
+  onManageStageAccess
 }) {
   if (!teams.length) {
     return (
@@ -102,9 +103,17 @@ export function TeamTable({
                 )}
               </td>
               <td>
-                <span className={`badge ${team.isActive ? "badge--completed" : "badge--locked"}`}>
-                  {team.isActive ? "Active" : "Inactive"}
-                </span>
+                <div style={{ display: "flex", gap: "0.35rem", flexWrap: "wrap", alignItems: "center" }}>
+                  <span className={`badge ${team.isActive ? "badge--completed" : "badge--locked"}`}>
+                    {team.isActive ? "Active" : "Inactive"}
+                  </span>
+                  {(team.progress?.testingAccess?.bypassEventWait ||
+                    (team.progress?.testingAccess?.unlockedStages?.length || 0) > 0) && (
+                    <span className="badge badge--available" title="Testing round access granted">
+                      Test Mode
+                    </span>
+                  )}
+                </div>
               </td>
               <td>
                 <div style={{ display: "flex", gap: "0.4rem", flexWrap: "wrap" }}>
@@ -113,6 +122,9 @@ export function TeamTable({
                   </Button>
                   <Button variant="secondary" size="sm" onClick={() => onInspectProgress(team)}>
                     Team Info
+                  </Button>
+                  <Button variant="secondary" size="sm" onClick={() => onManageStageAccess(team)}>
+                    Round Access
                   </Button>
                   <Button variant="secondary" size="sm" onClick={() => onResetPassword(team)}>
                     Reset PW
