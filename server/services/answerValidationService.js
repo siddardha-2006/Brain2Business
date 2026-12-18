@@ -2,14 +2,13 @@
  * Modular Answer Validation & Scoring Service
  * Supports: pending, text, numeric, mcq, multi_mcq, fill_blank, and game.
  *
- * Coin Rules:
- * - Each Easy question initially carries 500 Coins (`points: 500`).
- * - Any option-selecting question (`mcq`, `multi_mcq`, or any question with `options`
- *   such as word-bank `fill_blank`) starts at 500 Coins and drops by 50 Coins on
- *   each wrong submission (`Math.max(0, 500 - wrongAttempts * 50)`).
+ * Single-Submission Coin Rules:
+ * - Teams may submit only ONCE per question across every level.
+ * - Correct answer: awards the question's full Coins (Easy 500, Medium 1000, Hard 1500, Bonus 10000).
+ * - Wrong answer: awards 0 Coins (no penalty decrement and no reattempts).
  */
 
-export function resolveQuestionScoring(question = {}, priorWrongAttempts = 0) {
+export function resolveQuestionScoring(question = {}) {
   const stage = question?.stage;
   const type = question?.answerType || "pending";
   const cfg = question?.answerConfig || {};
@@ -33,28 +32,11 @@ export function resolveQuestionScoring(question = {}, priorWrongAttempts = 0) {
 
   const isOptionSelecting =
     type === "mcq" || type === "multi_mcq" || hasOptions || hasPerBlankChoices;
-  const wrongPenaltyCoins =
-    stage === "bonus"
-      ? 0
-      : stage === "hard"
-        ? question?.wrongPenalty !== undefined && question?.wrongPenalty !== null && Number(question.wrongPenalty) > 0
-          ? Number(question.wrongPenalty)
-          : 150
-        : question?.wrongPenalty !== undefined && question?.wrongPenalty !== null
-          ? Number(question.wrongPenalty)
-          : isOptionSelecting
-            ? stage === "medium"
-              ? 100
-              : 50
-            : 0;
-
-  const wrongCount = Math.max(0, Number(priorWrongAttempts) || 0);
-  const remainingCoins = Math.max(0, rewardCoins - wrongCount * wrongPenaltyCoins);
 
   return {
     rewardCoins,
-    wrongPenaltyCoins,
-    remainingCoins,
+    wrongPenaltyCoins: 0,
+    remainingCoins: rewardCoins,
     isOptionSelecting
   };
 }
@@ -68,39 +50,33 @@ function normalizeText(val, caseSensitive = false) {
   return caseSensitive ? cleaned : cleaned.toLowerCase();
 }
 
-function withCoinOutcome(base, question, priorWrongAttempts = 0) {
-  const { rewardCoins, wrongPenaltyCoins, remainingCoins } = resolveQuestionScoring(
-    question,
-    priorWrongAttempts
-  );
+function withCoinOutcome(base, question) {
+  const { rewardCoins } = resolveQuestionScoring(question);
 
   if (base.validationStatus === "pending_rules") {
-    return { ...base, remainingCoins };
+    return { ...base, awardedScore: 0, remainingCoins: rewardCoins, wrongPenaltyCoins: 0 };
   }
 
   if (base.isCorrect === true) {
     return {
       ...base,
-      awardedScore: remainingCoins,
-      remainingCoins
+      awardedScore: rewardCoins,
+      remainingCoins: rewardCoins,
+      wrongPenaltyCoins: 0
     };
   }
 
   if (base.isCorrect === false) {
-    const nextRemaining = Math.max(0, rewardCoins - (Number(priorWrongAttempts) + 1) * wrongPenaltyCoins);
     return {
       ...base,
       awardedScore: 0,
-      remainingCoins: nextRemaining,
-      wrongPenaltyCoins,
-      feedback:
-        wrongPenaltyCoins > 0
-          ? `${base.feedback} Please try again.`
-          : base.feedback
+      remainingCoins: 0,
+      wrongPenaltyCoins: 0,
+      feedback: `${base.feedback} No points awarded. Only one submission is allowed per question.`
     };
   }
 
-  return { ...base, remainingCoins };
+  return { ...base, remainingCoins: rewardCoins, wrongPenaltyCoins: 0 };
 }
 
 const validators = {
@@ -127,8 +103,8 @@ const validators = {
       awardedScore: 0,
       validationStatus: "evaluated",
       feedback: isCorrect
-        ? "Correct answer! Puzzle piece unlocked."
-        : "Incorrect answer. Check your spelling and try again."
+        ? "Correct answer! Puzzle piece completed."
+        : "Incorrect answer."
     };
   },
 
@@ -156,8 +132,8 @@ const validators = {
       awardedScore: 0,
       validationStatus: "evaluated",
       feedback: isCorrect
-        ? "Correct numeric answer! Puzzle piece unlocked."
-        : "Incorrect numeric answer. Try again."
+        ? "Correct numeric answer! Puzzle piece completed."
+        : "Incorrect numeric answer."
     };
   },
 
@@ -278,9 +254,9 @@ const validators = {
   }
 };
 
-export function evaluateAnswer({ question, submittedAnswer, priorWrongAttempts = 0 }) {
+export function evaluateAnswer({ question, submittedAnswer }) {
   const type = question?.answerType || "pending";
   const validator = validators[type] || validators.pending;
   const result = validator(submittedAnswer, question?.answerConfig || {});
-  return withCoinOutcome(result, question, priorWrongAttempts);
+  return withCoinOutcome(result, question);
 }

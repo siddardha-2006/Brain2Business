@@ -6,7 +6,13 @@ export const ANALYTICS_STAGES = ["easy", "medium", "hard", "bonus"];
  * Computes per-level start/completion timestamps and solve duration in ms.
  * Prefers explicit TeamProgress.stageTimings and falls back to submission bounds.
  */
-export function computeStageTimingStats(progress, teamSubmissions = [], questionStageMap = new Map()) {
+export function computeStageTimingStats(
+  progress,
+  teamSubmissions = [],
+  questionStageMap = new Map(),
+  allowedStages = ANALYTICS_STAGES
+) {
+  const stageFilter = new Set(allowedStages || ANALYTICS_STAGES);
   const stageBounds = {
     easy: { minAt: null, maxAt: null },
     medium: { minAt: null, maxAt: null },
@@ -45,7 +51,7 @@ export function computeStageTimingStats(progress, teamSubmissions = [], question
     const durationMs =
       rawStart !== null && rawEnd !== null && rawEnd >= rawStart ? rawEnd - rawStart : null;
 
-    if (durationMs !== null) {
+    if (durationMs !== null && stageFilter.has(stage)) {
       totalSolveTimeMs += durationMs;
     }
 
@@ -76,12 +82,18 @@ export function buildTeamQuestionBreakdown(questions = [], progress = null, team
       wrongAttempts: 0,
       totalAttempts: 0,
       coinsEarned: 0,
-      solvedAt: null
+      solvedAt: null,
+      hasCorrect: false,
+      isWrong: false
     };
 
     current.totalAttempts += 1;
     if (sub.isCorrect === false) {
       current.wrongAttempts += 1;
+      current.isWrong = true;
+    }
+    if (sub.isCorrect === true) {
+      current.hasCorrect = true;
     }
     if ((sub.awardedScore || 0) > current.coinsEarned) {
       current.coinsEarned = Number(sub.awardedScore) || 0;
@@ -108,11 +120,15 @@ export function buildTeamQuestionBreakdown(questions = [], progress = null, team
       wrongAttempts: 0,
       totalAttempts: 0,
       coinsEarned: 0,
-      solvedAt: null
+      solvedAt: null,
+      hasCorrect: false,
+      isWrong: false
     };
     totalWrongAttempts += st.wrongAttempts;
 
-    const { rewardCoins } = resolveQuestionScoring(q, 0);
+    const { rewardCoins } = resolveQuestionScoring(q);
+    const isSubmitted = completedSet.has(qId) || st.totalAttempts > 0;
+    const isSolved = st.hasCorrect || (completedSet.has(qId) && !st.isWrong);
 
     return {
       questionId: qId,
@@ -121,7 +137,9 @@ export function buildTeamQuestionBreakdown(questions = [], progress = null, team
       title: q.title || `Question ${q.order}`,
       answerType: q.answerType,
       maxCoins: rewardCoins,
-      isSolved: completedSet.has(qId),
+      isSubmitted,
+      isSolved,
+      isWrongOnly: !st.hasCorrect && st.isWrong,
       wrongAttempts: st.wrongAttempts,
       totalAttempts: st.totalAttempts,
       coinsEarned: st.coinsEarned,

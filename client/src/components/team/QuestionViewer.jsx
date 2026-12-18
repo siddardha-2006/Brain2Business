@@ -64,14 +64,12 @@ export function QuestionViewer({ question, onSubmit, submitting, feedback }) {
   if (!question) return null;
 
   const type = question.answerType || "pending";
-  const isLockedSolved = Boolean(
-    question.isCompleted && question.latestSubmission?.isCorrect !== false
-  );
+  const isLockedSubmitted = Boolean(question.isCompleted || question.latestSubmission);
   const hasStructuredBlanks =
     type === "fill_blank" && Array.isArray(question.blanks) && question.blanks.length > 0;
 
   const canSubmit = (() => {
-    if (isLockedSolved) return false;
+    if (isLockedSubmitted) return false;
     if (type === "multi_mcq") return multiAnswers.length > 0;
     if (hasStructuredBlanks) {
       return (
@@ -84,7 +82,7 @@ export function QuestionViewer({ question, onSubmit, submitting, feedback }) {
   })();
 
   const handleToggleMulti = (opt) => {
-    if (isLockedSolved) return;
+    if (isLockedSubmitted) return;
     const val = String(opt);
     setMultiAnswers((prev) =>
       prev.includes(val) ? prev.filter((item) => item !== val) : [...prev, val]
@@ -92,12 +90,12 @@ export function QuestionViewer({ question, onSubmit, submitting, feedback }) {
   };
 
   const handleBlankChange = (idx, value) => {
-    if (isLockedSolved) return;
+    if (isLockedSubmitted) return;
     setBlankAnswers((prev) => prev.map((v, i) => (i === idx ? value : v)));
   };
 
   const handlePickWordBank = (opt) => {
-    if (isLockedSolved) return;
+    if (isLockedSubmitted) return;
     if (!hasStructuredBlanks) {
       setAnswer(String(opt));
       return;
@@ -115,7 +113,7 @@ export function QuestionViewer({ question, onSubmit, submitting, feedback }) {
 
   const handleFormSubmit = (e) => {
     e.preventDefault();
-    if (!canSubmit || isLockedSolved) return;
+    if (!canSubmit || isLockedSubmitted) return;
     if (type === "multi_mcq") {
       onSubmit(question._id, multiAnswers);
     } else if (hasStructuredBlanks) {
@@ -154,7 +152,9 @@ export function QuestionViewer({ question, onSubmit, submitting, feedback }) {
         <h2 style={{ fontSize: "1.35rem", margin: 0 }}>{question.title || "Puzzle Challenge"}</h2>
         <div style={{ display: "flex", gap: "0.5rem", alignItems: "center", justifyContent: "center", flexWrap: "wrap" }}>
           <span className="badge mono">{TYPE_LABELS[type] || type}</span>
-          {isLockedSolved && <span className="badge badge--completed">Solved · Locked</span>}
+          {isLockedSubmitted && (
+            <span className="badge badge--completed">Attempted · Submitted</span>
+          )}
         </div>
       </div>
 
@@ -231,7 +231,7 @@ export function QuestionViewer({ question, onSubmit, submitting, feedback }) {
         {/* Interactive Game Challenge */}
         {type === "game" && question.gameConfig?.gameId === "ceo_logo_match" ? (
           <CeoLogoMemoryGame
-            isSolved={isLockedSolved}
+            isSolved={isLockedSubmitted}
             submitting={submitting}
             onComplete={(gameResult) => onSubmit?.(question._id, gameResult)}
           />
@@ -252,7 +252,7 @@ export function QuestionViewer({ question, onSubmit, submitting, feedback }) {
                     name={`q-${question._id}`}
                     value={String(opt)}
                     checked={selected}
-                    disabled={isLockedSolved}
+                    disabled={isLockedSubmitted}
                     onChange={(e) => setAnswer(e.target.value)}
                   />
                   <span>{String(opt)}</span>
@@ -276,7 +276,7 @@ export function QuestionViewer({ question, onSubmit, submitting, feedback }) {
                   <input
                     type="checkbox"
                     checked={checked}
-                    disabled={isLockedSolved}
+                    disabled={isLockedSubmitted}
                     onChange={() => handleToggleMulti(opt)}
                   />
                   <span>{String(opt)}</span>
@@ -295,7 +295,7 @@ export function QuestionViewer({ question, onSubmit, submitting, feedback }) {
                     <button
                       key={idx}
                       type="button"
-                      disabled={isLockedSolved}
+                      disabled={isLockedSubmitted}
                       className="qv-wordbank-chip"
                       onClick={() => handlePickWordBank(opt)}
                     >
@@ -317,7 +317,7 @@ export function QuestionViewer({ question, onSubmit, submitting, feedback }) {
                     id={`blank-${question._id}-${idx}`}
                     className="select"
                     value={blankAnswers[idx] || ""}
-                    disabled={isLockedSolved}
+                    disabled={isLockedSubmitted}
                     onFocus={() => setActiveBlankIdx(idx)}
                     onChange={(e) => handleBlankChange(idx, e.target.value)}
                     required
@@ -336,7 +336,7 @@ export function QuestionViewer({ question, onSubmit, submitting, feedback }) {
                     className="input"
                     placeholder={`Enter answer for ${blank.label}...`}
                     value={blankAnswers[idx] || ""}
-                    disabled={isLockedSolved}
+                    disabled={isLockedSubmitted}
                     onFocus={() => setActiveBlankIdx(idx)}
                     onChange={(e) => handleBlankChange(idx, e.target.value)}
                     required
@@ -363,7 +363,7 @@ export function QuestionViewer({ question, onSubmit, submitting, feedback }) {
               style={{ textAlign: "center" }}
               placeholder="Enter your team's answer..."
               value={answer}
-              disabled={isLockedSolved}
+              disabled={isLockedSubmitted}
               onChange={(e) => setAnswer(e.target.value)}
               required
             />
@@ -371,27 +371,25 @@ export function QuestionViewer({ question, onSubmit, submitting, feedback }) {
         )}
 
         <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: "0.55rem" }}>
-          {isLockedSolved ? (
-            <div className="alert alert--success" style={{ width: "100%", fontWeight: 600 }} role="status">
-              Correctly solved! This question is locked and does not accept another answer.
+          {isLockedSubmitted ? (
+            <div
+              className="alert alert--info"
+              style={{ width: "100%", fontWeight: 600 }}
+              role="status"
+            >
+              Answer recorded as attempted! Only one submission is allowed per question.
             </div>
           ) : type !== "game" ? (
             <Button type="submit" disabled={submitting || !canSubmit} style={{ minWidth: 180 }}>
-              {submitting ? "Verifying..." : "Submit Answer"}
+              {submitting ? "Submitting..." : "Submit Answer"}
             </Button>
           ) : null}
         </div>
       </form>
 
-      {feedback && (
+      {feedback && (feedback.type === "error" || feedback.isStageComplete || !isLockedSubmitted) && (
         <div
-          className={`alert ${
-            feedback.type === "error" || feedback.isCorrect === false
-              ? "alert--error"
-              : feedback.isCorrect === true
-                ? "alert--success"
-                : "alert--info"
-          }`}
+          className={`alert ${feedback.type === "error" ? "alert--error" : "alert--info"}`}
           style={{ width: "100%", maxWidth: 500 }}
           role="status"
         >

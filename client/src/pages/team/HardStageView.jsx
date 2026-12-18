@@ -90,10 +90,10 @@ export function HardStageView() {
     { dependencies: [unlockedStage, reducedMotion] }
   );
 
-  // Every correctly solved question triggers one grandmaster chess turn (up to 9 moves -> Checkmate)
+  // Every submitted question triggers one grandmaster chess turn (up to 9 moves -> Checkmate)
   const solvedMoves = Math.min(
     9,
-    questions.filter((q) => q.isCompleted && q.latestSubmission?.isCorrect !== false).length
+    questions.filter((q) => Boolean(q.isCompleted || q.latestSubmission)).length
   );
 
   const openPortalToBonus = useCallback(() => {
@@ -119,7 +119,7 @@ export function HardStageView() {
 
   const handleSelectNextUnsolved = useCallback(() => {
     const nextIdx = questions.findIndex(
-      (q) => !(q.isCompleted && q.latestSubmission?.isCorrect !== false)
+      (q) => !(q.isCompleted || q.latestSubmission)
     );
     if (nextIdx >= 0) {
       handleSelectQuestion(nextIdx);
@@ -176,19 +176,10 @@ export function HardStageView() {
         const isCompleted = completedIds.some((id) => String(id) === String(questionId));
         return {
           ...q,
-          isCompleted,
-          remainingPoints:
-            data.submission?.remainingPoints !== undefined
-              ? data.submission.remainingPoints
-              : q.remainingPoints,
-          wrongAttempts:
-            data.submission?.wrongAttempts !== undefined
-              ? data.submission.wrongAttempts
-              : q.wrongAttempts,
+          isCompleted: isCompleted || Boolean(data.submission),
           latestSubmission: {
             submittedAnswer: answer,
-            isCorrect: data.submission?.isCorrect,
-            validationStatus: data.submission?.validationStatus,
+            status: "attempted",
             submittedAt: data.submission?.submittedAt
           }
         };
@@ -197,7 +188,7 @@ export function HardStageView() {
 
       const nextSolvedCount = Math.min(
         9,
-        updatedList.filter((q) => q.isCompleted && q.latestSubmission?.isCorrect !== false).length
+        updatedList.filter((q) => Boolean(q.isCompleted || q.latestSubmission)).length
       );
       const unlockedBonus =
         Array.isArray(data.unlockedStages) && data.unlockedStages.includes("bonus");
@@ -214,9 +205,9 @@ export function HardStageView() {
       if (completedFinalMove) {
         shouldAutoPortalBonusRef.current = true;
         setFeedback({
-          type: "success",
-          isCorrect: true,
-          message: "Final answer solved! Executing Checkmate and opening the Level Map Portal..."
+          type: "info",
+          isStageComplete: true,
+          message: "All 9 answers attempted! Executing Checkmate and opening the Level Map Portal..."
         });
         setTimeout(() => {
           setPhase("closing");
@@ -226,12 +217,11 @@ export function HardStageView() {
           setUnlockedStage(data.unlockedStages[0]);
         }
         setFeedback({
-          type: "success",
-          isCorrect: data.submission?.isCorrect,
+          type: "info",
           message:
             nextSolvedCount > prevSolvedCount
-              ? `${data.submission?.feedback || "Correct!"} Close to see the next chess piece move.`
-              : data.submission?.feedback || "Answer submitted."
+              ? "Answer recorded as attempted. Close to see the next chess piece move."
+              : "Answer recorded as attempted."
         });
       }
     } catch (err) {
@@ -293,8 +283,8 @@ export function HardStageView() {
           <div className="chess-status-row">
             <div className={`chess-status-pill ${solvedMoves >= 9 ? "chess-status-pill--mate" : ""}`}>
               {solvedMoves >= 9
-                ? "Checkmate! (9 / 9 Solved)"
-                : `${solvedMoves} / 9 Solved`}
+                ? "Checkmate! (9 / 9 Attempted)"
+                : `${solvedMoves} / 9 Attempted`}
             </div>
             {(solvedMoves >= 9 || bonusReady) && (
               <Button variant="primary" size="sm" onClick={openPortalToBonus}>
@@ -327,18 +317,18 @@ export function HardStageView() {
         {/* 9 Question Number Buttons */}
         <div className="chess-move-dock" role="navigation" aria-label="Stage 3 chess questions">
           {questions.map((q, idx) => {
-            const isSolved = q.isCompleted && q.latestSubmission?.isCorrect !== false;
+            const isSubmitted = Boolean(q.isCompleted || q.latestSubmission);
             return (
               <button
                 key={q._id}
                 type="button"
                 disabled={phase === "opening" || phase === "closing"}
                 onClick={() => handleSelectQuestion(idx)}
-                className={`chess-move-chip ${isSolved ? "chess-move-chip--solved" : ""}`}
-                aria-label={`Question ${idx + 1}${isSolved ? " (Solved)" : ""}`}
+                className={`chess-move-chip ${isSubmitted ? "chess-move-chip--solved" : ""}`}
+                aria-label={`Question ${idx + 1}${isSubmitted ? " (Attempted)" : ""}`}
               >
                 <span className="chess-move-chip__num mono">{idx + 1}</span>
-                {isSolved && <span className="chess-move-chip__check">✓</span>}
+                {isSubmitted && <span className="chess-move-chip__check">✓</span>}
               </button>
             );
           })}

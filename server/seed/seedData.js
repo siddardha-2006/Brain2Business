@@ -676,18 +676,7 @@ function buildSeedQuestions() {
                   : stage === "bonus"
                     ? 10000
                     : null,
-        wrongPenalty:
-          item.wrongPenalty !== undefined
-            ? item.wrongPenalty
-            : stage === "bonus"
-              ? 0
-              : stage === "hard"
-                ? 150
-                : hasOptionSelection
-                  ? stage === "medium"
-                    ? 100
-                    : 50
-                  : 0,
+        wrongPenalty: 0,
         status: "published"
       };
     });

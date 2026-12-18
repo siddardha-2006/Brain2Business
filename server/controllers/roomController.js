@@ -8,18 +8,10 @@ import { TeamProgress } from "../models/TeamProgress.js";
 import { EventSettings } from "../models/EventSettings.js";
 import { getAdminLeaderboard } from "../services/leaderboardService.js";
 import { getSyncedEventSettings, serializeEventStatus } from "../utils/eventLifecycle.js";
+import { computeRoomLeaderboardGate, computeTeamRoundProgress } from "../utils/roomProgress.js";
 import { logEvent } from "../utils/logger.js";
 
 const BCRYPT_ROUNDS = 12;
-const STAGES = ["easy", "medium", "hard", "bonus"];
-
-function resolveCurrentStage(stageStatus = {}) {
-  for (const s of STAGES) {
-    if (stageStatus[s] === "available") return s;
-  }
-  if (STAGES.every((s) => stageStatus[s] === "completed")) return "completed";
-  return "easy";
-}
 
 export async function buildRoomProgressBoard(roomId, { includeCoins = false } = {}) {
   const [room, teams, publishedQuestions, progresses] = await Promise.all([
@@ -62,6 +54,14 @@ export async function buildRoomProgressBoard(roomId, { includeCoins = false } = 
       }
     }
 
+    const roundProgress = computeTeamRoundProgress({
+      stageStatus,
+      stageSolved,
+      stageTotals: stageQuestionTotals,
+      completedQuestionsCount: completedIds.length,
+      totalPublishedQuestions: totalPublished
+    });
+
     const row = {
       teamId: String(team._id),
       name: team.name,
@@ -69,10 +69,14 @@ export async function buildRoomProgressBoard(roomId, { includeCoins = false } = 
       members: team.members || [],
       logoUrl: team.logoUrl || "",
       isActive: team.isActive,
-      currentStage: resolveCurrentStage(stageStatus),
+      currentStage: roundProgress.currentStage,
       stageStatus,
       stageSolved,
       stageTotals: stageQuestionTotals,
+      stagePct: roundProgress.stagePct,
+      currentRoundSolved: roundProgress.currentRoundSolved,
+      currentRoundTotal: roundProgress.currentRoundTotal,
+      currentRoundPct: roundProgress.currentRoundPct,
       completedQuestionsCount: completedIds.length,
       totalPublishedQuestions: totalPublished,
       updatedAt: progress?.updatedAt || team.updatedAt
@@ -339,8 +343,10 @@ export async function getRoomProgressForAdmin(req, res) {
 
 /**
  * Dedicated read-only endpoint for a signed-in Room Admin:
- * - Always shows live Room Progress Board for their assigned room.
- * - Shows Room Leaderboard ONLY after the event is marked completed (`isCompleted === true`).
+ * - Always shows live Room Progress Board (per-round progress) for their assigned room.
+ * - Unlocks the Room Leaderboard stage-by-stage as ALL active teams in the room cross
+ *   each stage (`easy` -> `medium` -> `hard` -> `bonus`), showing scores strictly up to
+ *   the highest stage completed by every team in the room.
  */
 export async function getRoomAdminBoard(req, res) {
   const [settings, board] = await Promise.all([
@@ -352,14 +358,18 @@ export async function getRoomAdminBoard(req, res) {
     return res.status(404).json({ message: "Assigned room not found." });
   }
 
-  const eventCompleted = Boolean(settings?.isCompleted);
-  const roomLeaderboard = eventCompleted
-    ? await getAdminLeaderboard({ roomId: req.user.roomId })
+  const stageGate = computeRoomLeaderboardGate(board.teams);
+  const roomLeaderboard = stageGate.leaderboardUnlocked
+    ? await getAdminLeaderboard({
+        roomId: req.user.roomId,
+        stages: stageGate.includedStages
+      })
     : [];
 
   return res.json({
     eventSettings: serializeEventStatus(settings),
-    leaderboardUnlocked: eventCompleted,
+    leaderboardUnlocked: stageGate.leaderboardUnlocked,
+    stageGate,
     board,
     roomLeaderboard
   });

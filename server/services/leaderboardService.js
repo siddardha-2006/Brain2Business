@@ -4,18 +4,41 @@ import { Question } from "../models/Question.js";
 import { Submission } from "../models/Submission.js";
 import { computeStageTimingStats, sortLeaderboardRows } from "../utils/teamAnalytics.js";
 
+const ALL_STAGES = ["easy", "medium", "hard", "bonus"];
+
+function computeScoreFromSubmissions(filteredSubs = []) {
+  const bestByQuestion = new Map();
+  for (const sub of filteredSubs) {
+    const qId = String(sub.questionId);
+    const pts = Number(sub.awardedScore || 0);
+    const prev = bestByQuestion.get(qId) || 0;
+    if (pts > prev) bestByQuestion.set(qId, pts);
+  }
+  let sum = 0;
+  for (const val of bestByQuestion.values()) sum += val;
+  return sum;
+}
+
 /**
  * Modular Leaderboard & Ranking Service
  * Evaluates rankings based on:
- * 1. Total Coins (reflects question rewards minus wrong-attempt penalties)
+ * 1. Total Coins
  * 2. Completed Stages
  * 3. Completed Questions
  * 4. Fewer Wrong Attempts
  * 5. Faster Total Solve Time across completed stages
- * Supports combined all-rooms ranking (default) or per-room ranking (`roomId`).
+ * Supports combined all-rooms ranking (default), per-room ranking (`roomId`),
+ * and stage-cutoff filtering (`stages` e.g. ["easy"] or ["easy", "medium"]).
  */
-export async function getAdminLeaderboard({ roomId } = {}) {
+export async function getAdminLeaderboard({ roomId, stages = null } = {}) {
+  if (Array.isArray(stages) && stages.length === 0) {
+    return [];
+  }
+
   const teamFilter = roomId ? { roomId } : {};
+  const allowedStages = Array.isArray(stages) ? stages : ALL_STAGES;
+  const allowedStageSet = new Set(allowedStages);
+  const isStageFiltered = Array.isArray(stages);
 
   const [teams, progresses, publishedQuestions, submissions] = await Promise.all([
     Team.find(teamFilter)
@@ -24,7 +47,7 @@ export async function getAdminLeaderboard({ roomId } = {}) {
       .lean(),
     TeamProgress.find().lean(),
     Question.find({ status: "published" }).select("_id stage").lean(),
-    Submission.find().select("teamId questionId isCorrect submittedAt").lean()
+    Submission.find().select("teamId questionId isCorrect awardedScore submittedAt").lean()
   ]);
 
   const progressMap = new Map(progresses.map((p) => [String(p.teamId), p]));
@@ -39,7 +62,11 @@ export async function getAdminLeaderboard({ roomId } = {}) {
 
   const rows = teams.map((team) => {
     const progress = progressMap.get(String(team._id));
-    const teamSubs = subsByTeam.get(String(team._id)) || [];
+    const allTeamSubs = subsByTeam.get(String(team._id)) || [];
+    const teamSubs = isStageFiltered
+      ? allTeamSubs.filter((s) => allowedStageSet.has(questionStageMap.get(String(s.questionId))))
+      : allTeamSubs;
+
     const stageStatus = progress?.stageStatus || {
       easy: "available",
       medium: "locked",
@@ -47,16 +74,25 @@ export async function getAdminLeaderboard({ roomId } = {}) {
       bonus: "locked"
     };
 
-    const completedStagesCount = ["easy", "medium", "hard", "bonus"].filter(
+    const completedStagesCount = allowedStages.filter(
       (s) => stageStatus[s] === "completed"
     ).length;
 
-    const completedQuestionsCount = progress?.completedQuestionIds?.length || 0;
+    const completedIds = progress?.completedQuestionIds || [];
+    const completedQuestionsCount = isStageFiltered
+      ? completedIds.filter((qId) => allowedStageSet.has(questionStageMap.get(String(qId)))).length
+      : completedIds.length;
+
     const totalWrongAttempts = teamSubs.filter((s) => s.isCorrect === false).length;
+    const totalScore = isStageFiltered
+      ? computeScoreFromSubmissions(teamSubs)
+      : (progress?.totalScore ?? 0);
+
     const { stageTimings, totalSolveTimeMs } = computeStageTimingStats(
       progress,
       teamSubs,
-      questionStageMap
+      questionStageMap,
+      allowedStages
     );
 
     return {
@@ -69,7 +105,7 @@ export async function getAdminLeaderboard({ roomId } = {}) {
       roomName: team.roomId?.name || "Unassigned",
       roomCode: team.roomId?.code || "",
       isActive: team.isActive,
-      totalScore: progress?.totalScore ?? 0,
+      totalScore,
       totalWrongAttempts,
       totalSolveTimeMs,
       stageTimings,

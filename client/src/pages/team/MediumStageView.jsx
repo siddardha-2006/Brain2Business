@@ -83,10 +83,10 @@ export function MediumStageView() {
     { dependencies: [unlockedStage, reducedMotion] }
   );
 
-  // Every correctly solved (or pending-rules completed) question solves 1 move (up to 9 moves)
+  // Every submitted question completes 1 move (up to 9 moves) so all-submitted unlocks Next Stage
   const solvedMoves = Math.min(
     9,
-    questions.filter((q) => q.isCompleted && q.latestSubmission?.isCorrect !== false).length
+    questions.filter((q) => Boolean(q.isCompleted || q.latestSubmission)).length
   );
 
   const handleSelectMysteryButton = useCallback(
@@ -157,19 +157,10 @@ export function MediumStageView() {
           const isCompleted = completedIds.some((id) => String(id) === String(questionId));
           return {
             ...q,
-            isCompleted,
-            remainingPoints:
-              data.submission?.remainingPoints !== undefined
-                ? data.submission.remainingPoints
-                : q.remainingPoints,
-            wrongAttempts:
-              data.submission?.wrongAttempts !== undefined
-                ? data.submission.wrongAttempts
-                : q.wrongAttempts,
+            isCompleted: isCompleted || Boolean(data.submission),
             latestSubmission: {
               submittedAnswer: answer,
-              isCorrect: data.submission?.isCorrect,
-              validationStatus: data.submission?.validationStatus,
+              status: "attempted",
               submittedAt: data.submission?.submittedAt
             }
           };
@@ -188,13 +179,13 @@ export function MediumStageView() {
 
       outletCtx?.refreshProgress?.();
 
+      const hasStageUnlocked = Array.isArray(data.unlockedStages) && data.unlockedStages.length > 0;
       setFeedback({
-        type: "success",
-        isCorrect: data.submission?.isCorrect,
-        message:
-          Array.isArray(data.unlockedStages) && data.unlockedStages.length > 0
-            ? "Rubik's Cube solved! Opening Portal to the Level Map..."
-            : data.submission?.feedback || "Answer submitted."
+        type: "info",
+        isStageComplete: hasStageUnlocked,
+        message: hasStageUnlocked
+          ? "All 9 questions attempted! Opening Portal to the Level Map..."
+          : "Answer recorded as attempted."
       });
     } catch (err) {
       setFeedback({
@@ -254,8 +245,8 @@ export function MediumStageView() {
 
         <div className="rubik-status-pill">
           {solvedMoves >= 9
-            ? "Rubik's Cube Solved (9 / 9 Moves)"
-            : `Cube Auto-Solve: ${solvedMoves} / 9 Moves`}
+            ? "Rubik's Cube Completed (9 / 9 Attempted)"
+            : `Cube Auto-Solve: ${solvedMoves} / 9 Attempted`}
         </div>
 
         <RubiksCube

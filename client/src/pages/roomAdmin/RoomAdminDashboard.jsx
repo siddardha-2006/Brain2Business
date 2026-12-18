@@ -27,7 +27,16 @@ const AVATAR_GRADIENTS = [
   "linear-gradient(135deg, #3b82f6, #2dd4bf)"
 ];
 
-function getProgressTheme(pct) {
+function getProgressTheme(pct, isLocked = false) {
+  if (isLocked) {
+    return {
+      color: "#94a3b8",
+      gradient: "linear-gradient(90deg, #334155, #475569)",
+      glow: "rgba(100, 116, 139, 0.2)",
+      borderTint: "rgba(148, 163, 184, 0.22)",
+      label: "Locked"
+    };
+  }
   if (pct >= 100) {
     return {
       color: "#34d399",
@@ -82,6 +91,7 @@ export function RoomAdminDashboard() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [activeView, setActiveView] = useState("teams"); // "teams" | "leaderboard"
+  const [selectedRound, setSelectedRound] = useState("current"); // "current" | "easy" | "medium" | "hard" | "bonus"
 
   const loadBoard = useCallback(async () => {
     try {
@@ -135,9 +145,18 @@ export function RoomAdminDashboard() {
   const room = data?.board?.room;
   const roomCode = room?.code || "RM";
   const teams = data?.board?.teams || [];
-  const totalPublished = data?.board?.totalPublishedQuestions || 0;
+  const stageQuestionTotals = data?.board?.stageQuestionTotals || {};
   const leaderboardUnlocked = Boolean(data?.leaderboardUnlocked);
+  const stageGate = data?.stageGate || null;
   const roomLeaderboard = data?.roomLeaderboard || [];
+  const stageList = ["easy", "medium", "hard", "bonus"];
+  const unlockedStageLabel = stageGate?.unlockedUpToStage
+    ? STAGE_LABELS[stageGate.unlockedUpToStage] || stageGate.unlockedUpToStage
+    : null;
+  const nextStageLabel = stageGate?.nextStage
+    ? STAGE_LABELS[stageGate.nextStage] || stageGate.nextStage
+    : null;
+  const remainingTeamsCount = stageGate?.remainingToUnlockNext ?? 0;
 
   return (
     <div ref={shellRef} className="arena-shell ra-shell" data-stage-theme="room-admin">
@@ -171,6 +190,21 @@ export function RoomAdminDashboard() {
           </div>
 
           <div style={{ display: "flex", alignItems: "center", gap: "0.65rem", flexWrap: "wrap" }}>
+            {activeView === "teams" && (
+              <select
+                aria-label="Filter round progress"
+                className="ra-action-pill"
+                value={selectedRound}
+                onChange={(e) => setSelectedRound(e.target.value)}
+                style={{ cursor: "pointer", backgroundColor: "rgba(24, 12, 54, 0.9)" }}
+              >
+                <option value="current">Active Round</option>
+                <option value="easy">Easy Round</option>
+                <option value="medium">Medium Round</option>
+                <option value="hard">Hard Round</option>
+                <option value="bonus">Bonus Round</option>
+              </select>
+            )}
             <button
               type="button"
               className="ra-action-pill ra-action-pill--primary"
@@ -200,12 +234,40 @@ export function RoomAdminDashboard() {
           ) : (
             <div className="ra-team-grid">
               {teams.map((team, idx) => {
-                const pct =
-                  totalPublished > 0
-                    ? Math.round((team.completedQuestionsCount / totalPublished) * 100)
-                    : 0;
-                const theme = getProgressTheme(pct);
-                const stageText = STAGE_LABELS[team.currentStage] || team.currentStage;
+                const isSpecificRound = selectedRound !== "current";
+                const roundSolved = isSpecificRound
+                  ? Number(team.stageSolved?.[selectedRound] || 0)
+                  : Number(
+                      team.currentRoundSolved ??
+                        team.stageSolved?.[team.currentStage] ??
+                        0
+                    );
+                const roundTotal = isSpecificRound
+                  ? Number(team.stageTotals?.[selectedRound] ?? stageQuestionTotals[selectedRound] ?? 0)
+                  : Number(
+                      team.currentRoundTotal ??
+                        team.stageTotals?.[team.currentStage] ??
+                        stageQuestionTotals[team.currentStage] ??
+                        0
+                    );
+                const pct = isSpecificRound
+                  ? Number(
+                      team.stagePct?.[selectedRound] ??
+                        (roundTotal > 0 ? Math.round((roundSolved / roundTotal) * 100) : 0)
+                    )
+                  : Number(
+                      team.currentRoundPct ??
+                        (team.currentStage === "completed"
+                          ? 100
+                          : roundTotal > 0
+                            ? Math.round((roundSolved / roundTotal) * 100)
+                            : 0)
+                    );
+                const roundLocked = isSpecificRound && team.stageStatus?.[selectedRound] === "locked";
+                const theme = getProgressTheme(pct, roundLocked);
+                const stageText = isSpecificRound
+                  ? STAGE_LABELS[selectedRound]
+                  : STAGE_LABELS[team.currentStage] || team.currentStage;
                 const avatarBg = AVATAR_GRADIENTS[idx % AVATAR_GRADIENTS.length];
 
                 return (
@@ -254,9 +316,13 @@ export function RoomAdminDashboard() {
                     </div>
 
                     <div className="ra-team-card__progress">
-                      <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between" }}>
-                        <span style={{ fontSize: "0.72rem", color: theme.color, fontWeight: 600 }}>
-                          {theme.label}
+                      <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", gap: "0.35rem" }}>
+                        <span style={{ fontSize: "0.7rem", color: theme.color, fontWeight: 600 }}>
+                          {roundLocked
+                            ? "Locked"
+                            : team.currentStage === "completed" && !isSpecificRound
+                              ? theme.label
+                              : `${theme.label} · ${roundSolved}/${roundTotal}`}
                         </span>
                         <span
                           className="mono"
@@ -284,6 +350,67 @@ export function RoomAdminDashboard() {
           )
         ) : (
           <section className="ra-reveal" style={{ display: "flex", flexDirection: "column", gap: "1rem" }}>
+            {stageGate && (
+              <div
+                className="ra-glass-panel"
+                style={{
+                  padding: "0.95rem 1.2rem",
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "space-between",
+                  gap: "1rem",
+                  flexWrap: "wrap"
+                }}
+              >
+                <div style={{ display: "flex", flexDirection: "column", gap: "0.25rem" }}>
+                  <div style={{ fontSize: "0.95rem", fontWeight: 700, color: "#f8fafc" }}>
+                    {unlockedStageLabel
+                      ? `Leaderboard Updated Till ${unlockedStageLabel}`
+                      : "Room Leaderboard Locked"}
+                  </div>
+                  <div style={{ fontSize: "0.84rem", color: "var(--text-secondary)" }}>
+                    {stageGate.totalTeams === 0 ? (
+                      "No teams assigned to this room yet."
+                    ) : stageGate.nextStage ? (
+                      <>
+                        {unlockedStageLabel && (
+                          <>
+                            Showing scores up to <strong>{unlockedStageLabel}</strong> only ·{" "}
+                          </>
+                        )}
+                        <strong className="mono" style={{ color: "#fbbf24" }}>
+                          {remainingTeamsCount}{" "}
+                          {remainingTeamsCount === 1 ? "team" : "teams"}
+                        </strong>{" "}
+                        remaining to complete <strong>{nextStageLabel}</strong>
+                      </>
+                    ) : (
+                      `All ${stageGate.totalTeams} teams completed every stage · Full Room Standings`
+                    )}
+                  </div>
+                </div>
+
+                <div style={{ display: "flex", gap: "0.45rem", flexWrap: "wrap" }}>
+                  {stageList.map((st) => {
+                    const info = stageGate.stageCounts?.[st] || { completed: 0, remaining: 0, total: 0 };
+                    const isUnlocked = stageGate.includedStages?.includes(st);
+                    return (
+                      <span
+                        key={st}
+                        className={`badge mono ${isUnlocked ? "badge--completed" : "badge--locked"}`}
+                        style={{ fontSize: "0.74rem", padding: "0.26rem 0.62rem" }}
+                      >
+                        {st.toUpperCase()}:{" "}
+                        {isUnlocked
+                          ? "Unlocked"
+                          : `${info.remaining} left (${info.completed}/${info.total})`}
+                      </span>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
             {leaderboardUnlocked ? (
               <LeaderboardTable rows={roomLeaderboard} />
             ) : (
@@ -294,10 +421,14 @@ export function RoomAdminDashboard() {
                     <path d="M7 11V7a5 5 0 0 1 10 0v4" />
                   </svg>
                 </div>
-                <h2 style={{ fontSize: "1.2rem", margin: 0 }}>Room Leaderboard Unlocks After Event Completion</h2>
-                <p style={{ margin: 0, maxWidth: 500, fontSize: "0.9rem", color: "var(--text-secondary)" }}>
-                  Once the Main Event Admin marks the event completed, ranked standings and Coins for{" "}
-                  <strong>{room?.name || "this room"}</strong> will appear here.
+                <h2 style={{ fontSize: "1.2rem", margin: 0 }}>
+                  {stageGate?.totalTeams > 0
+                    ? `${remainingTeamsCount} ${remainingTeamsCount === 1 ? "Team" : "Teams"} Remaining to Complete ${nextStageLabel || "Easy Stage"}`
+                    : `No Teams in ${room?.name || "This Room"} Yet`}
+                </h2>
+                <p style={{ margin: 0, maxWidth: 540, fontSize: "0.9rem", color: "var(--text-secondary)" }}>
+                  Once all active teams in <strong>{room?.name || "this room"}</strong> finish{" "}
+                  <strong>{nextStageLabel || "Easy Stage"}</strong>, the Room Leaderboard unlocks automatically with scores recorded up to that round.
                 </p>
               </div>
             )}

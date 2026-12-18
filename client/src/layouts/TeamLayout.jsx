@@ -532,8 +532,8 @@ export function TeamLayout() {
               </div>
             )}
 
-            <div className="team-navbar__solved" data-portal-item title="Questions solved">
-              <span className="team-navbar__label">Questions Solved</span>
+            <div className="team-navbar__solved" data-portal-item title="Questions attempted">
+              <span className="team-navbar__label">Attempted</span>
               <strong className="mono">
                 {totalSolved}
                 {totalQuestions > 0 ? ` / ${totalQuestions}` : ""}

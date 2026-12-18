@@ -343,7 +343,7 @@ export function TeamsPage() {
                           <td style={{ fontSize: "0.84rem" }}>{q.title}</td>
                           <td>
                             <span className={`badge ${q.isSolved ? "badge--completed" : "badge--locked"}`}>
-                              {q.isSolved ? "Solved" : "Unsolved"}
+                              {q.isSolved ? "Correct" : q.isWrongOnly ? "Wrong" : "Unsolved"}
                             </span>
                           </td>
                           <td className="mono" style={{ fontWeight: 700, color: q.wrongAttempts > 0 ? "#fb7185" : "var(--text-secondary)" }}>

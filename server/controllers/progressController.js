@@ -72,8 +72,7 @@ function sanitizeQuestionForTeam(question, completedSet, latestSubmissionMap) {
     latestSubmission: latestSubmission
       ? {
           submittedAnswer: latestSubmission.submittedAnswer,
-          isCorrect: latestSubmission.isCorrect,
-          validationStatus: latestSubmission.validationStatus,
+          status: "attempted",
           submittedAt: latestSubmission.submittedAt
         }
       : null
@@ -316,26 +315,21 @@ export async function submitTeamAnswer(req, res) {
   }
 
   const qIdStr = String(question._id);
-  const alreadySolved = progress.completedQuestionIds.some((id) => String(id) === qIdStr);
-  if (alreadySolved) {
+  const alreadySubmitted =
+    progress.completedQuestionIds.some((id) => String(id) === qIdStr) ||
+    Boolean(await Submission.exists({ teamId: req.user.id, questionId: question._id }));
+  if (alreadySubmitted) {
     return res.status(409).json({
-      message: "This question has already been answered correctly and does not accept another answer.",
+      message: "You have already submitted an answer for this question. Reattempts are not allowed.",
       locked: true,
-      alreadySolved: true
+      alreadySubmitted: true
     });
   }
-
-  const priorWrongAttempts = await Submission.countDocuments({
-    teamId: req.user.id,
-    questionId: question._id,
-    isCorrect: false
-  });
 
   const { answer } = req.validatedBody;
   const evaluation = evaluateAnswer({
     question,
-    submittedAnswer: answer,
-    priorWrongAttempts
+    submittedAnswer: answer
   });
 
   const submission = await Submission.create({
@@ -348,12 +342,13 @@ export async function submitTeamAnswer(req, res) {
   });
 
   if (shouldMarkQuestionCompleted(evaluation)) {
-    progress.completedQuestionIds.push(question._id);
-    progress.totalScore += evaluation.awardedScore;
+    if (!progress.completedQuestionIds.some((id) => String(id) === qIdStr)) {
+      progress.completedQuestionIds.push(question._id);
+    }
+    if (evaluation.awardedScore > 0) {
+      progress.totalScore += evaluation.awardedScore;
+    }
   }
-
-  const nextWrongAttempts =
-    evaluation.isCorrect === false ? priorWrongAttempts + 1 : priorWrongAttempts;
 
   const { progress: updatedProgress, unlockedStages } = await syncStageProgression(progress);
 
@@ -369,9 +364,8 @@ export async function submitTeamAnswer(req, res) {
     submission: {
       id: submission._id,
       questionId: question._id,
-      isCorrect: submission.isCorrect,
-      validationStatus: submission.validationStatus,
-      feedback: evaluation.feedback,
+      status: "attempted",
+      feedback: "Answer submitted and recorded as attempted.",
       submittedAt: submission.submittedAt
     },
     progress: {

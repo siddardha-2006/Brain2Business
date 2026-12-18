@@ -150,19 +150,10 @@ export function StageView({ stage }) {
           const isCompleted = completedIds.some((id) => String(id) === String(questionId));
           return {
             ...q,
-            isCompleted,
-            remainingPoints:
-              data.submission?.remainingPoints !== undefined
-                ? data.submission.remainingPoints
-                : q.remainingPoints,
-            wrongAttempts:
-              data.submission?.wrongAttempts !== undefined
-                ? data.submission.wrongAttempts
-                : q.wrongAttempts,
+            isCompleted: isCompleted || Boolean(data.submission),
             latestSubmission: {
               submittedAnswer: answer,
-              isCorrect: data.submission?.isCorrect,
-              validationStatus: data.submission?.validationStatus,
+              status: "attempted",
               submittedAt: data.submission?.submittedAt
             }
           };
@@ -181,13 +172,13 @@ export function StageView({ stage }) {
 
       outletCtx?.refreshProgress?.();
 
+      const hasStageUnlocked = Array.isArray(data.unlockedStages) && data.unlockedStages.length > 0;
       setFeedback({
-        type: "success",
-        isCorrect: data.submission?.isCorrect,
-        message:
-          Array.isArray(data.unlockedStages) && data.unlockedStages.length > 0
-            ? "Stage complete! Opening Portal to the Level Map..."
-            : data.submission?.feedback || "Answer submitted."
+        type: "info",
+        isStageComplete: hasStageUnlocked,
+        message: hasStageUnlocked
+          ? "All questions attempted! Opening Portal to the Level Map..."
+          : "Answer recorded as attempted."
       });
     } catch (err) {
       setFeedback({
@@ -239,8 +230,8 @@ export function StageView({ stage }) {
       ? questions[selectedIndex]
       : null;
 
-  const solvedCount = questions.filter(
-    (q) => q.isCompleted && q.latestSubmission?.isCorrect !== false
+  const submittedCount = questions.filter((q) =>
+    Boolean(q.isCompleted || q.latestSubmission)
   ).length;
 
   return (
@@ -248,7 +239,7 @@ export function StageView({ stage }) {
       <div className="jigsaw-arena">
         <ThrowableHeading text={meta.puzzleHeading || "Puzzle 1"} />
         <div className="easy-status-pill mono">
-          Click any ? piece to solve · {solvedCount} / {questions.length} Solved
+          Click any ? piece to answer · {submittedCount} / {questions.length} Attempted
         </div>
         <JigsawBoard
           questions={questions}

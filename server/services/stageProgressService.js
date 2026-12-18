@@ -61,17 +61,18 @@ export function getStageLockReason(stage) {
 }
 
 /**
- * Determines whether a submission marks a question completed under current modular rules.
- * Pending Event Rules:
- * - If validationStatus === "pending_rules" (rules not finalized yet), an attempted submission
- *   marks the question completed for progression testing.
- * - If evaluated, requires isCorrect === true.
+ * Determines whether a submission marks a question completed/submitted.
+ * Teams can submit each question only once: any valid submission (whether
+ * evaluated right/wrong or pending rules) marks that question submitted so
+ * it cannot be reattempted and counts toward unlocking the next level.
  */
 export function shouldMarkQuestionCompleted(evaluation) {
-  if (evaluation.validationStatus === "pending_rules") {
-    return true;
-  }
-  return evaluation.isCorrect === true;
+  if (!evaluation) return false;
+  return (
+    evaluation.validationStatus === "pending_rules" ||
+    evaluation.validationStatus === "evaluated" ||
+    typeof evaluation.isCorrect === "boolean"
+  );
 }
 
 /**

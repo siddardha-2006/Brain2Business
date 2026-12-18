@@ -411,7 +411,7 @@ export function JigsawBoard({
                 aria-label={
                   isPlaceholder
                     ? `Piece ${piece.index + 1}: Empty slot`
-                    : `Puzzle piece ${piece.index + 1}${isCompleted ? " (Solved)" : ""}`
+                    : `Puzzle piece ${piece.index + 1}${isCompleted ? " (Attempted)" : ""}`
                 }
                 onClick={handleActivate}
                 onKeyDown={handleKeyDown}
@@ -443,7 +443,11 @@ export function JigsawBoard({
                   textAnchor="middle"
                   className="jigsaw-piece__status"
                 >
-                  {isPlaceholder ? "Unavailable" : isCompleted ? "✓ Solved" : "Click to solve"}
+                  {isPlaceholder
+                    ? "Unavailable"
+                    : isCompleted
+                      ? "✓ Attempted"
+                      : "Click to answer"}
                 </text>
               </g>
             );

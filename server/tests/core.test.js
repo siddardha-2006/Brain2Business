@@ -15,6 +15,7 @@ import {
 } from "../utils/teamAnalytics.js";
 import { verifyEventResetSecret } from "../controllers/leaderboardController.js";
 import { computeEventRemainingMs, serializeEventStatus } from "../utils/eventLifecycle.js";
+import { computeRoomLeaderboardGate, computeTeamRoundProgress } from "../utils/roomProgress.js";
 
 test("urlValidator accepts empty URLs and valid HTTPS URLs", () => {
   assert.deepEqual(validateAndNormalizeImageUrl(""), {
@@ -80,7 +81,7 @@ test("answerValidationService evaluates modular text, numeric, and mcq strategie
     submittedAnswer: 3500
   });
   assert.equal(numFail.isCorrect, false);
-  assert.equal(shouldMarkQuestionCompleted(numFail), false);
+  assert.equal(shouldMarkQuestionCompleted(numFail), true);
 
   const mcqOk = evaluateAnswer({
     question: {
@@ -134,30 +135,30 @@ test("answerValidationService evaluates modular text, numeric, and mcq strategie
   assert.equal(unileverOk.isCorrect, true);
   assert.equal(unileverOk.awardedScore, 500);
 
-  const easyMcqWrong1 = evaluateAnswer({
+  const easyMcqWrong = evaluateAnswer({
     question: {
       stage: "easy",
       answerType: "mcq",
       answerConfig: { options: ["A", "B"], correctOption: "B" }
     },
-    submittedAnswer: "A",
-    priorWrongAttempts: 0
+    submittedAnswer: "A"
   });
-  assert.equal(easyMcqWrong1.isCorrect, false);
-  assert.equal(easyMcqWrong1.awardedScore, 0);
-  assert.equal(easyMcqWrong1.remainingCoins, 450);
+  assert.equal(easyMcqWrong.isCorrect, false);
+  assert.equal(easyMcqWrong.awardedScore, 0);
+  assert.equal(easyMcqWrong.wrongPenaltyCoins, 0);
+  assert.equal(shouldMarkQuestionCompleted(easyMcqWrong), true);
 
-  const easyMcqSolvedAfter2Wrongs = evaluateAnswer({
+  const easyMcqOk = evaluateAnswer({
     question: {
       stage: "easy",
       answerType: "mcq",
       answerConfig: { options: ["A", "B"], correctOption: "B" }
     },
-    submittedAnswer: "B",
-    priorWrongAttempts: 2
+    submittedAnswer: "B"
   });
-  assert.equal(easyMcqSolvedAfter2Wrongs.isCorrect, true);
-  assert.equal(easyMcqSolvedAfter2Wrongs.awardedScore, 400);
+  assert.equal(easyMcqOk.isCorrect, true);
+  assert.equal(easyMcqOk.awardedScore, 500);
+  assert.equal(shouldMarkQuestionCompleted(easyMcqOk), true);
 
   const easyFillWithOptionsWrong = evaluateAnswer({
     question: {
@@ -168,12 +169,11 @@ test("answerValidationService evaluates modular text, numeric, and mcq strategie
         blanks: [{ label: "1a", acceptedAnswers: ["Delivery"] }]
       }
     },
-    submittedAnswer: ["Revenue"],
-    priorWrongAttempts: 1
+    submittedAnswer: ["Revenue"]
   });
   assert.equal(easyFillWithOptionsWrong.isCorrect, false);
   assert.equal(easyFillWithOptionsWrong.awardedScore, 0);
-  assert.equal(easyFillWithOptionsWrong.remainingCoins, 400);
+  assert.equal(easyFillWithOptionsWrong.wrongPenaltyCoins, 0);
 
   const easyMultiWrong = evaluateAnswer({
     question: {
@@ -181,12 +181,11 @@ test("answerValidationService evaluates modular text, numeric, and mcq strategie
       answerType: "multi_mcq",
       answerConfig: { options: ["A", "B", "C"], correctOptions: ["A", "C"] }
     },
-    submittedAnswer: ["A"],
-    priorWrongAttempts: 0
+    submittedAnswer: ["A"]
   });
   assert.equal(easyMultiWrong.isCorrect, false);
   assert.equal(easyMultiWrong.awardedScore, 0);
-  assert.equal(easyMultiWrong.remainingCoins, 450);
+  assert.equal(easyMultiWrong.wrongPenaltyCoins, 0);
 
   const easyTextWrong = evaluateAnswer({
     question: {
@@ -194,37 +193,34 @@ test("answerValidationService evaluates modular text, numeric, and mcq strategie
       answerType: "text",
       answerConfig: { expected: "Renault", acceptedAnswers: ["Renault"] }
     },
-    submittedAnswer: "Peugeot",
-    priorWrongAttempts: 0
+    submittedAnswer: "Peugeot"
   });
   assert.equal(easyTextWrong.isCorrect, false);
   assert.equal(easyTextWrong.awardedScore, 0);
-  assert.equal(easyTextWrong.remainingCoins, 500);
+  assert.equal(easyTextWrong.wrongPenaltyCoins, 0);
 
-  const medMcqWrong1 = evaluateAnswer({
+  const medMcqWrong = evaluateAnswer({
     question: {
       stage: "medium",
       answerType: "mcq",
       answerConfig: { options: ["A) Booking.com", "B) Airbnb"], correctOption: "B) Airbnb" }
     },
-    submittedAnswer: "A) Booking.com",
-    priorWrongAttempts: 0
+    submittedAnswer: "A) Booking.com"
   });
-  assert.equal(medMcqWrong1.isCorrect, false);
-  assert.equal(medMcqWrong1.awardedScore, 0);
-  assert.equal(medMcqWrong1.remainingCoins, 900);
+  assert.equal(medMcqWrong.isCorrect, false);
+  assert.equal(medMcqWrong.awardedScore, 0);
+  assert.equal(medMcqWrong.wrongPenaltyCoins, 0);
 
-  const medMcqSolvedAfter2Wrongs = evaluateAnswer({
+  const medMcqOk = evaluateAnswer({
     question: {
       stage: "medium",
       answerType: "mcq",
       answerConfig: { options: ["A) Booking.com", "B) Airbnb"], correctOption: "B) Airbnb" }
     },
-    submittedAnswer: "B) Airbnb",
-    priorWrongAttempts: 2
+    submittedAnswer: "B) Airbnb"
   });
-  assert.equal(medMcqSolvedAfter2Wrongs.isCorrect, true);
-  assert.equal(medMcqSolvedAfter2Wrongs.awardedScore, 800);
+  assert.equal(medMcqOk.isCorrect, true);
+  assert.equal(medMcqOk.awardedScore, 1000);
 
   const medTextOk = evaluateAnswer({
     question: {
@@ -232,13 +228,12 @@ test("answerValidationService evaluates modular text, numeric, and mcq strategie
       answerType: "text",
       answerConfig: { expected: "CINEMATOGRAPHY", acceptedAnswers: ["CINEMATOGRAPHY"], caseSensitive: false }
     },
-    submittedAnswer: "cinematography",
-    priorWrongAttempts: 1
+    submittedAnswer: "cinematography"
   });
   assert.equal(medTextOk.isCorrect, true);
   assert.equal(medTextOk.awardedScore, 1000);
 
-  const hardMatchWrong1 = evaluateAnswer({
+  const hardMatchWrong = evaluateAnswer({
     question: {
       stage: "hard",
       answerType: "fill_blank",
@@ -249,13 +244,14 @@ test("answerValidationService evaluates modular text, numeric, and mcq strategie
         ]
       }
     },
-    submittedAnswer: ["A", "A"],
-    priorWrongAttempts: 0
+    submittedAnswer: ["A", "A"]
   });
-  assert.equal(hardMatchWrong1.isCorrect, false);
-  assert.equal(hardMatchWrong1.remainingCoins, 1350);
+  assert.equal(hardMatchWrong.isCorrect, false);
+  assert.equal(hardMatchWrong.awardedScore, 0);
+  assert.equal(hardMatchWrong.wrongPenaltyCoins, 0);
+  assert.equal(shouldMarkQuestionCompleted(hardMatchWrong), true);
 
-  const hardMatchOkAfter1Wrong = evaluateAnswer({
+  const hardMatchOk = evaluateAnswer({
     question: {
       stage: "hard",
       answerType: "fill_blank",
@@ -266,30 +262,12 @@ test("answerValidationService evaluates modular text, numeric, and mcq strategie
         ]
       }
     },
-    submittedAnswer: ["B", "A"],
-    priorWrongAttempts: 1
+    submittedAnswer: ["B", "A"]
   });
-  assert.equal(hardMatchOkAfter1Wrong.isCorrect, true);
-  assert.equal(hardMatchOkAfter1Wrong.awardedScore, 1350);
+  assert.equal(hardMatchOk.isCorrect, true);
+  assert.equal(hardMatchOk.awardedScore, 1500);
 
-  // Hard non-option fill_blank / text questions also start at 1500 and lose 150 per wrong answer
-  const hardBlankWrong1 = evaluateAnswer({
-    question: {
-      stage: "hard",
-      answerType: "fill_blank",
-      wrongPenalty: 0, // even if an earlier DB record had 0, Hard applies -150 per wrong answer
-      answerConfig: {
-        blanks: [{ label: "a", acceptedAnswers: ["500000"] }]
-      }
-    },
-    submittedAnswer: ["400000"],
-    priorWrongAttempts: 0
-  });
-  assert.equal(hardBlankWrong1.isCorrect, false);
-  assert.equal(hardBlankWrong1.wrongPenaltyCoins, 150);
-  assert.equal(hardBlankWrong1.remainingCoins, 1350);
-
-  const hardBlankOkAfter2Wrong = evaluateAnswer({
+  const hardBlankWrong = evaluateAnswer({
     question: {
       stage: "hard",
       answerType: "fill_blank",
@@ -297,25 +275,37 @@ test("answerValidationService evaluates modular text, numeric, and mcq strategie
         blanks: [{ label: "a", acceptedAnswers: ["500000"] }]
       }
     },
-    submittedAnswer: ["500000"],
-    priorWrongAttempts: 2
+    submittedAnswer: ["400000"]
   });
-  assert.equal(hardBlankOkAfter2Wrong.isCorrect, true);
-  assert.equal(hardBlankOkAfter2Wrong.awardedScore, 1200);
+  assert.equal(hardBlankWrong.isCorrect, false);
+  assert.equal(hardBlankWrong.wrongPenaltyCoins, 0);
+  assert.equal(hardBlankWrong.awardedScore, 0);
 
-  // Bonus stage chests award 10,000 Coins with 0 negative penalty on wrong attempts
+  const hardBlankOk = evaluateAnswer({
+    question: {
+      stage: "hard",
+      answerType: "fill_blank",
+      answerConfig: {
+        blanks: [{ label: "a", acceptedAnswers: ["500000"] }]
+      }
+    },
+    submittedAnswer: ["500000"]
+  });
+  assert.equal(hardBlankOk.isCorrect, true);
+  assert.equal(hardBlankOk.awardedScore, 1500);
+
+  // Bonus stage chests award 10,000 Coins if right, 0 if wrong, with 0 negative decrement
   const bonusGameWrong = evaluateAnswer({
     question: {
       stage: "bonus",
       answerType: "game",
       answerConfig: { gameId: "ceo_logo_match", minScore: 6 }
     },
-    submittedAnswer: { completed: false, score: 2 },
-    priorWrongAttempts: 3
+    submittedAnswer: { completed: false, score: 2 }
   });
   assert.equal(bonusGameWrong.isCorrect, false);
   assert.equal(bonusGameWrong.wrongPenaltyCoins, 0);
-  assert.equal(bonusGameWrong.remainingCoins, 10000);
+  assert.equal(bonusGameWrong.awardedScore, 0);
 
   const bonusGameWin = evaluateAnswer({
     question: {
@@ -323,8 +313,7 @@ test("answerValidationService evaluates modular text, numeric, and mcq strategie
       answerType: "game",
       answerConfig: { gameId: "ceo_logo_match", minScore: 6 }
     },
-    submittedAnswer: { completed: true, score: 6 },
-    priorWrongAttempts: 3
+    submittedAnswer: { completed: true, score: 6 }
   });
   assert.equal(bonusGameWin.isCorrect, true);
   assert.equal(bonusGameWin.awardedScore, 10000);
@@ -344,8 +333,7 @@ test("answerValidationService evaluates modular text, numeric, and mcq strategie
         correctOption: "C) The company's capital efficiency has improved."
       }
     },
-    submittedAnswer: "C) The company's capital efficiency has improved.",
-    priorWrongAttempts: 2
+    submittedAnswer: "C) The company's capital efficiency has improved."
   });
   assert.equal(bonus2Ok.isCorrect, true);
   assert.equal(bonus2Ok.awardedScore, 10000);
@@ -361,8 +349,7 @@ test("answerValidationService evaluates modular text, numeric, and mcq strategie
         ]
       }
     },
-    submittedAnswer: ["C) 22.5%", "B) Operating margin declined"],
-    priorWrongAttempts: 1
+    submittedAnswer: ["C) 22.5%", "B) Operating margin declined"]
   });
   assert.equal(bonus3Ok.isCorrect, true);
   assert.equal(bonus3Ok.awardedScore, 10000);
@@ -517,4 +504,80 @@ test("isStageUnlocked grants per-team testingAccess without affecting normal tea
   assert.equal(isStageUnlocked(testTeam, "medium"), false);
   assert.equal(isStageUnlocked(testTeam, "hard"), true);
   assert.equal(isStageUnlocked(testTeam, "bonus"), true);
+});
+
+test("computeTeamRoundProgress tracks current round only and resets to 0% on new round start", () => {
+  const stageTotals = { easy: 12, medium: 13, hard: 9, bonus: 3 };
+
+  const easyMid = computeTeamRoundProgress({
+    stageStatus: { easy: "available", medium: "locked", hard: "locked", bonus: "locked" },
+    stageSolved: { easy: 6, medium: 0, hard: 0, bonus: 0 },
+    stageTotals,
+    completedQuestionsCount: 6,
+    totalPublishedQuestions: 37
+  });
+  assert.equal(easyMid.currentStage, "easy");
+  assert.equal(easyMid.currentRoundSolved, 6);
+  assert.equal(easyMid.currentRoundTotal, 12);
+  assert.equal(easyMid.currentRoundPct, 50);
+
+  // Upon completing Easy (12/12) and unlocking Medium, currentRoundPct resets to 0%
+  const mediumStart = computeTeamRoundProgress({
+    stageStatus: { easy: "completed", medium: "available", hard: "locked", bonus: "locked" },
+    stageSolved: { easy: 12, medium: 0, hard: 0, bonus: 0 },
+    stageTotals,
+    completedQuestionsCount: 12,
+    totalPublishedQuestions: 37
+  });
+  assert.equal(mediumStart.currentStage, "medium");
+  assert.equal(mediumStart.currentRoundSolved, 0);
+  assert.equal(mediumStart.currentRoundTotal, 13);
+  assert.equal(mediumStart.currentRoundPct, 0);
+  assert.equal(mediumStart.stagePct.easy, 100);
+  assert.equal(mediumStart.stagePct.medium, 0);
+
+  const allDone = computeTeamRoundProgress({
+    stageStatus: { easy: "completed", medium: "completed", hard: "completed", bonus: "completed" },
+    stageSolved: { easy: 12, medium: 13, hard: 9, bonus: 3 },
+    stageTotals,
+    completedQuestionsCount: 37,
+    totalPublishedQuestions: 37
+  });
+  assert.equal(allDone.currentStage, "completed");
+  assert.equal(allDone.currentRoundPct, 100);
+});
+
+test("computeRoomLeaderboardGate unlocks stage-by-stage only when all room teams finish that stage", () => {
+  // 1 of 2 teams completed Easy, 1 still remaining -> locked on Easy with 1 remaining
+  const waitingEasy = computeRoomLeaderboardGate([
+    { isActive: true, stageStatus: { easy: "completed", medium: "available", hard: "locked", bonus: "locked" } },
+    { isActive: true, stageStatus: { easy: "available", medium: "locked", hard: "locked", bonus: "locked" } }
+  ]);
+  assert.equal(waitingEasy.leaderboardUnlocked, false);
+  assert.equal(waitingEasy.unlockedUpToStage, null);
+  assert.deepEqual(waitingEasy.includedStages, []);
+  assert.equal(waitingEasy.nextStage, "easy");
+  assert.equal(waitingEasy.remainingToUnlockNext, 1);
+
+  // Both completed Easy, 1 also finished Medium -> unlocked up to Easy only, 1 remaining for Medium
+  const easyCleared = computeRoomLeaderboardGate([
+    { isActive: true, stageStatus: { easy: "completed", medium: "completed", hard: "available", bonus: "locked" } },
+    { isActive: true, stageStatus: { easy: "completed", medium: "available", hard: "locked", bonus: "locked" } }
+  ]);
+  assert.equal(easyCleared.leaderboardUnlocked, true);
+  assert.equal(easyCleared.unlockedUpToStage, "easy");
+  assert.deepEqual(easyCleared.includedStages, ["easy"]);
+  assert.equal(easyCleared.nextStage, "medium");
+  assert.equal(easyCleared.remainingToUnlockNext, 1);
+
+  // Both completed all 4 stages -> unlocked through Bonus, 0 remaining
+  const allCleared = computeRoomLeaderboardGate([
+    { isActive: true, stageStatus: { easy: "completed", medium: "completed", hard: "completed", bonus: "completed" } },
+    { isActive: true, stageStatus: { easy: "completed", medium: "completed", hard: "completed", bonus: "completed" } }
+  ]);
+  assert.equal(allCleared.leaderboardUnlocked, true);
+  assert.equal(allCleared.unlockedUpToStage, "bonus");
+  assert.deepEqual(allCleared.includedStages, ["easy", "medium", "hard", "bonus"]);
+  assert.equal(allCleared.nextStage, null);
+  assert.equal(allCleared.remainingToUnlockNext, 0);
 });

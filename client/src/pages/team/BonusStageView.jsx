@@ -69,8 +69,8 @@ export function BonusStageView() {
     loadStage();
   }, []);
 
-  const unlockedCount = questions.filter(
-    (q) => q.isCompleted && q.latestSubmission?.isCorrect !== false
+  const unlockedCount = questions.filter((q) =>
+    Boolean(q.isCompleted || q.latestSubmission)
   ).length;
   const allUnlocked = questions.length > 0 && unlockedCount >= questions.length;
 
@@ -123,26 +123,17 @@ export function BonusStageView() {
       let unlockedBoxIdx = null;
       const updated = questions.map((q, idx) => {
         if (q._id !== questionId) return q;
-        const wasUnlocked = q.isCompleted && q.latestSubmission?.isCorrect !== false;
+        const wasUnlocked = Boolean(q.isCompleted || q.latestSubmission);
         const isCompleted = completedIds.some((id) => String(id) === String(questionId));
-        if (!wasUnlocked && isCompleted && data.submission?.isCorrect !== false) {
+        if (!wasUnlocked && (isCompleted || Boolean(data.submission))) {
           unlockedBoxIdx = idx;
         }
         return {
           ...q,
-          isCompleted,
-          remainingPoints:
-            data.submission?.remainingPoints !== undefined
-              ? data.submission.remainingPoints
-              : q.remainingPoints,
-          wrongAttempts:
-            data.submission?.wrongAttempts !== undefined
-              ? data.submission.wrongAttempts
-              : q.wrongAttempts,
+          isCompleted: isCompleted || Boolean(data.submission),
           latestSubmission: {
             submittedAnswer: answer,
-            isCorrect: data.submission?.isCorrect,
-            validationStatus: data.submission?.validationStatus,
+            status: "attempted",
             submittedAt: data.submission?.submittedAt
           }
         };
@@ -150,8 +141,8 @@ export function BonusStageView() {
       setQuestions(updated);
       outletCtx?.refreshProgress?.();
 
-      const nowUnlockedCount = updated.filter(
-        (q) => q.isCompleted && q.latestSubmission?.isCorrect !== false
+      const nowUnlockedCount = updated.filter((q) =>
+        Boolean(q.isCompleted || q.latestSubmission)
       ).length;
       const allStagesCompleted =
         data.progress?.stageStatus?.bonus === "completed" ||
@@ -160,9 +151,9 @@ export function BonusStageView() {
       if (!wasAllUnlocked && allStagesCompleted) {
         if (unlockedBoxIdx !== null) setJustUnlockedIndex(unlockedBoxIdx);
         setFeedback({
-          type: "success",
-          isCorrect: true,
-          message: "All Gold Treasure Boxes unlocked! Opening Level Map Portal..."
+          type: "info",
+          isStageComplete: true,
+          message: "All Gold Treasure Boxes attempted! Opening Level Map Portal..."
         });
         portalTimerRef.current = setTimeout(() => {
           setSelectedIndex(null);
@@ -175,9 +166,8 @@ export function BonusStageView() {
       } else if (unlockedBoxIdx !== null) {
         setJustUnlockedIndex(unlockedBoxIdx);
         setFeedback({
-          type: "success",
-          isCorrect: true,
-          message: `Gold Treasure Box ${unlockedBoxIdx + 1} unlocked!`
+          type: "info",
+          message: `Gold Treasure Box ${unlockedBoxIdx + 1} recorded as attempted!`
         });
         setTimeout(() => {
           setSelectedIndex(null);
@@ -186,9 +176,8 @@ export function BonusStageView() {
         }, 720);
       } else {
         setFeedback({
-          type: "success",
-          isCorrect: data.submission?.isCorrect,
-          message: data.submission?.feedback || "Answer submitted."
+          type: "info",
+          message: "Answer recorded as attempted."
         });
       }
     } catch (err) {
@@ -247,14 +236,14 @@ export function BonusStageView() {
           <ThrowableHeading text={meta.puzzleHeading || "Bonus Vault"} />
           <div className={`bonus-status-pill ${allUnlocked ? "bonus-status-pill--complete" : ""}`}>
             {allUnlocked
-              ? `All ${questions.length} Gold Treasure Boxes Unlocked!`
-              : `Gold Treasure Boxes Unlocked: ${unlockedCount} / ${questions.length}`}
+              ? `All ${questions.length} Gold Treasure Boxes Attempted!`
+              : `Gold Treasure Boxes Attempted: ${unlockedCount} / ${questions.length}`}
           </div>
         </div>
 
         <div className="treasure-grid" role="list" aria-label="Gold Treasure Boxes">
           {questions.map((q, idx) => {
-            const isUnlocked = q.isCompleted && q.latestSubmission?.isCorrect !== false;
+            const isUnlocked = Boolean(q.isCompleted || q.latestSubmission);
             return (
               <div key={q._id} role="listitem">
                 <GoldTreasureChest
