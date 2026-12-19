@@ -1,16 +1,28 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none" role="img" aria-label="B2B Icon">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 80" fill="none" role="img" aria-label="B2B Brain to Business Icon">
   <defs>
-    <linearGradient id="b2b-icon-grad" x1="8" y1="8" x2="56" y2="56" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#22d3ee" />
-      <stop offset="55%" stop-color="#6366f1" />
-      <stop offset="100%" stop-color="#f59e0b" />
+    <linearGradient id="b2b-fav-rim" x1="8" y1="8" x2="72" y2="72" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#e2e8f0" stop-opacity="0.45" />
+      <stop offset="55%" stop-color="#475569" stop-opacity="0.4" />
+      <stop offset="100%" stop-color="#facc15" stop-opacity="0.72" />
+    </linearGradient>
+    <linearGradient id="b2b-fav-bg" x1="12" y1="8" x2="68" y2="74" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#131926" />
+      <stop offset="100%" stop-color="#07090f" />
+    </linearGradient>
+    <linearGradient id="b2b-fav-gold" x1="42" y1="18" x2="64" y2="50" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#fef08a" />
+      <stop offset="55%" stop-color="#eab308" />
+      <stop offset="100%" stop-color="#a16207" />
     </linearGradient>
   </defs>
-  <rect x="4" y="4" width="56" height="56" rx="14" fill="#0b1120" stroke="url(#b2b-icon-grad)" stroke-width="2.5" />
-  <path d="M16 18 L32 13 L48 18" stroke="#22d3ee" stroke-width="1.6" stroke-linecap="round" opacity="0.7" />
-  <circle cx="16" cy="18" r="2.2" fill="#22d3ee" />
-  <circle cx="32" cy="13" r="2.4" fill="#818cf8" />
-  <circle cx="48" cy="18" r="2.2" fill="#f59e0b" />
-  <text x="32" y="41" text-anchor="middle" font-family="Space Grotesk, Inter, system-ui, sans-serif" font-weight="800" font-size="20" letter-spacing="0.5" fill="#f8fafc">B<tspan fill="#22d3ee">2</tspan>B</text>
-  <path d="M18 48 H46" stroke="url(#b2b-icon-grad)" stroke-width="2" stroke-linecap="round" opacity="0.85" />
+  <rect x="5" y="5" width="70" height="70" rx="21" fill="url(#b2b-fav-bg)" stroke="url(#b2b-fav-rim)" stroke-width="1.8" />
+  <path d="M37.5 18C31.2 15.2 22.8 17.6 19.8 24.4C15.8 26 14.8 33 18.2 37.6C16.8 42.6 21.6 48.2 28.4 47.8C31.6 48.8 35.2 48 37.5 45.6V18Z" fill="#f8fafc" fill-opacity="0.06" stroke="#f1f5f9" stroke-width="2.1" stroke-linejoin="round" />
+  <path d="M33.5 23.5C29 22.6 25.4 24.4 24.2 27.6M35.5 32.5H27L22.8 36" stroke="#e2e8f0" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" />
+  <circle cx="24" cy="27.8" r="1.9" fill="#f8fafc" />
+  <circle cx="22.6" cy="36.1" r="1.9" fill="#facc15" />
+  <rect x="43" y="38" width="4.8" height="10" rx="1.4" fill="url(#b2b-fav-gold)" fill-opacity="0.65" />
+  <rect x="50.2" y="30.5" width="4.8" height="17.5" rx="1.4" fill="url(#b2b-fav-gold)" fill-opacity="0.82" />
+  <rect x="57.4" y="22.5" width="4.8" height="25.5" rx="1.4" fill="url(#b2b-fav-gold)" />
+  <path d="M42 38L50 30L54 32.6L63.5 17.5M58.4 17.6H63.8V23" stroke="#fef08a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+  <text x="40" y="65.5" text-anchor="middle" font-family="Space Grotesk, Inter, system-ui, sans-serif" font-weight="700" font-size="11.5" letter-spacing="2.4" fill="#f8fafc">B<tspan fill="#facc15">2</tspan>B</text>
 </svg>
