@@ -581,3 +581,127 @@ test("computeRoomLeaderboardGate unlocks stage-by-stage only when all room teams
   assert.equal(allCleared.nextStage, null);
   assert.equal(allCleared.remainingToUnlockNext, 0);
 });
+
+test("mcq validator accepts exact option, equivalent Rs./₹ currency format, and bare letter", () => {
+  const exact = evaluateAnswer({
+    question: {
+      stage: "medium",
+      answerType: "mcq",
+      answerConfig: {
+        options: ["A) ₹96,000", "B) ₹96,500", "C) ₹96,800", "D) ₹98,000"],
+        correctOption: "C) ₹96,800"
+      }
+    },
+    submittedAnswer: "C) ₹96,800"
+  });
+  assert.equal(exact.isCorrect, true);
+  assert.equal(exact.awardedScore, 1000);
+
+  const rsLegacy = evaluateAnswer({
+    question: {
+      stage: "medium",
+      answerType: "mcq",
+      answerConfig: {
+        options: ["A) ₹96,000", "B) ₹96,500", "C) ₹96,800", "D) ₹98,000"],
+        correctOption: "Rs.96,800"
+      }
+    },
+    submittedAnswer: "C) ₹96,800"
+  });
+  assert.equal(rsLegacy.isCorrect, true);
+  assert.equal(rsLegacy.awardedScore, 1000);
+
+  const bareLetter = evaluateAnswer({
+    question: {
+      stage: "medium",
+      answerType: "mcq",
+      answerConfig: {
+        options: ["A) ₹96,000", "B) ₹96,500", "C) ₹96,800", "D) ₹98,000"],
+        correctOption: "C"
+      }
+    },
+    submittedAnswer: "C) ₹96,800"
+  });
+  assert.equal(bareLetter.isCorrect, true);
+
+  const wrong = evaluateAnswer({
+    question: {
+      stage: "medium",
+      answerType: "mcq",
+      answerConfig: {
+        options: ["A) ₹96,000", "B) ₹96,500", "C) ₹96,800", "D) ₹98,000"],
+        correctOption: "C) ₹96,800"
+      }
+    },
+    submittedAnswer: "A) ₹96,000"
+  });
+  assert.equal(wrong.isCorrect, false);
+  assert.equal(wrong.awardedScore, 0);
+});
+
+test("answerValidationService tolerates case, accents, punctuation, Ltd./Limited, apostrophes, and currency formats", () => {
+  // Currency & comma text answer (e.g. Easy Q5 / Medium Q8)
+  const q5Res = evaluateAnswer({
+    question: {
+      stage: "easy",
+      answerType: "text",
+      answerConfig: { expected: "600", acceptedAnswers: ["600", "Rs.600"], caseSensitive: false }
+    },
+    submittedAnswer: "  ₹ 600.00 "
+  });
+  assert.equal(q5Res.isCorrect, true);
+  assert.equal(q5Res.awardedScore, 500);
+
+  // Business suffix Ltd. <-> Limited & trailing period (Hard Q6)
+  const fullFormRes = evaluateAnswer({
+    question: {
+      stage: "hard",
+      answerType: "fill_blank",
+      answerConfig: {
+        blanks: [
+          { label: "A", acceptedAnswers: ["Madras Rubber Factory"] },
+          { label: "B", acceptedAnswers: ["Western India Vegetable Products Limited"] },
+          { label: "C", acceptedAnswers: ["National Securities Depository Limited"] }
+        ]
+      }
+    },
+    submittedAnswer: [
+      "madras rubber factory.",
+      "western india vegetable products ltd.",
+      "NATIONAL SECURITIES DEPOSITORY LTD"
+    ]
+  });
+  assert.equal(fullFormRes.isCorrect, true);
+  assert.equal(fullFormRes.awardedScore, 1500);
+
+  // Apostrophes & curly quotes (Hard Q2)
+  const equityRes = evaluateAnswer({
+    question: {
+      stage: "hard",
+      answerType: "fill_blank",
+      answerConfig: {
+        blanks: [{ label: "a4", acceptedAnswers: ["SHAREHOLDERS EQUITY"] }]
+      }
+    },
+    submittedAnswer: ["Shareholder’s Equity"]
+  });
+  assert.equal(equityRes.isCorrect, true);
+
+  // Indian/international commas & currency symbols (Hard Q9)
+  const balanceSheetRes = evaluateAnswer({
+    question: {
+      stage: "hard",
+      answerType: "fill_blank",
+      answerConfig: {
+        blanks: [
+          { label: "a", acceptedAnswers: ["500000"] },
+          { label: "b", acceptedAnswers: ["600000"] },
+          { label: "c", acceptedAnswers: ["1000000"] }
+        ]
+      }
+    },
+    submittedAnswer: ["Rs. 5,00,000", "₹600,000", "INR 1,000,000.00"]
+  });
+  assert.equal(balanceSheetRes.isCorrect, true);
+  assert.equal(balanceSheetRes.awardedScore, 1500);
+});

@@ -45,9 +45,99 @@ function normalizeText(val, caseSensitive = false) {
   const cleaned = String(val ?? "")
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[\u2018\u2019`]/g, "'")
+    .replace(/[\u2013\u2014]/g, "-")
+    .replace(/\u00a0/g, " ")
     .replace(/\s+/g, " ")
     .trim();
   return caseSensitive ? cleaned : cleaned.toLowerCase();
+}
+
+function normalizeFlexibleText(val, caseSensitive = false) {
+  return normalizeText(val, caseSensitive)
+    .replace(/[.]+$/g, "")
+    .replace(/\bltd\b/gi, "limited")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function normalizeMcqText(val) {
+  return normalizeFlexibleText(val, false)
+    .replace(/₹/g, "rs ")
+    .replace(/\brs\.?\s*/gi, "rs ")
+    .replace(/\binr\s*/gi, "rs ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+/**
+ * Extracts a canonical numeric string from a currency/comma-formatted value
+ * (e.g. "Rs. 5,00,000", "₹500,000.00", "500000" -> "500000").
+ * Returns null if the input is not a pure numeric/currency value.
+ */
+function parseCurrencyNumber(val) {
+  const cleaned = normalizeText(val, false)
+    .replace(/₹/g, "")
+    .replace(/\brs\.?/gi, "")
+    .replace(/\binr\b/gi, "")
+    .replace(/,/g, "")
+    .replace(/\s+/g, "")
+    .trim();
+
+  if (!cleaned || !/^[+-]?\d+(\.\d+)?$/.test(cleaned)) {
+    return null;
+  }
+
+  const num = Number(cleaned);
+  return Number.isFinite(num) ? num : null;
+}
+
+function matchesAcceptedValue(submitted, expected, caseSensitive = false) {
+  const subNorm = normalizeText(submitted, caseSensitive);
+  const expNorm = normalizeText(expected, caseSensitive);
+  if (!subNorm || !expNorm) return false;
+  if (subNorm === expNorm) return true;
+
+  // Allow harmless trailing punctuation or "Ltd." <-> "Limited"
+  const subFlex = normalizeFlexibleText(submitted, caseSensitive);
+  const expFlex = normalizeFlexibleText(expected, caseSensitive);
+  if (subFlex === expFlex) return true;
+
+  // Allow apostrophe variants ("Shareholder's Equity" <-> "Shareholders Equity")
+  if (!caseSensitive) {
+    const subNoApos = subFlex.replace(/'/g, "");
+    const expNoApos = expFlex.replace(/'/g, "");
+    if (subNoApos === expNoApos) return true;
+  }
+
+  // Allow equivalent currency/comma formatting ("Rs. 5,00,000" <-> "500000" <-> "₹5,00,000")
+  const subNum = parseCurrencyNumber(submitted);
+  const expNum = parseCurrencyNumber(expected);
+  if (subNum !== null && expNum !== null && Math.abs(subNum - expNum) < 1e-9) {
+    return true;
+  }
+
+  // Allow option letter prefix mismatch when only one side carries the prefix
+  if (!caseSensitive) {
+    const prefixRe = /^([a-e])\s*[).:-]\s*/i;
+    const subMcq = normalizeMcqText(submitted);
+    const expMcq = normalizeMcqText(expected);
+    const subMatch = subMcq.match(prefixRe);
+    const expMatch = expMcq.match(prefixRe);
+    const subBare = subMcq.replace(prefixRe, "").trim();
+    const expBare = expMcq.replace(prefixRe, "").trim();
+    if ((!subMatch || !expMatch) && subBare && expBare && subBare === expBare) {
+      return true;
+    }
+    if (/^[a-e]$/i.test(expMcq) && subMatch && subMatch[1].toLowerCase() === expMcq) {
+      return true;
+    }
+    if (/^[a-e]$/i.test(subMcq) && expMatch && expMatch[1].toLowerCase() === subMcq) {
+      return true;
+    }
+  }
+
+  return false;
 }
 
 function withCoinOutcome(base, question) {
@@ -89,14 +179,20 @@ const validators = {
 
   text: (submittedAnswer, answerConfig = {}) => {
     const rawExpected = answerConfig.acceptedAnswers ?? answerConfig.expected;
-    if (rawExpected === undefined || rawExpected === null || rawExpected === "") {
+    if (
+      rawExpected === undefined ||
+      rawExpected === null ||
+      rawExpected === "" ||
+      (Array.isArray(rawExpected) && rawExpected.length === 0)
+    ) {
       return validators.pending();
     }
 
     const caseSensitive = Boolean(answerConfig.caseSensitive);
-    const userVal = normalizeText(submittedAnswer, caseSensitive);
     const acceptedList = Array.isArray(rawExpected) ? rawExpected : [rawExpected];
-    const isCorrect = acceptedList.some((item) => normalizeText(item, caseSensitive) === userVal);
+    const isCorrect = acceptedList.some((item) =>
+      matchesAcceptedValue(submittedAnswer, item, caseSensitive)
+    );
 
     return {
       isCorrect,
@@ -109,15 +205,15 @@ const validators = {
   },
 
   numeric: (submittedAnswer, answerConfig = {}) => {
-    if (answerConfig.expected === undefined || answerConfig.expected === null) {
+    if (answerConfig.expected === undefined || answerConfig.expected === null || answerConfig.expected === "") {
       return validators.pending();
     }
 
-    const parsed = Number(submittedAnswer);
-    const expected = Number(answerConfig.expected);
+    const parsed = parseCurrencyNumber(submittedAnswer);
+    const expected = parseCurrencyNumber(answerConfig.expected);
     const tolerance = Number(answerConfig.tolerance ?? 0);
 
-    if (Number.isNaN(parsed) || Number.isNaN(expected)) {
+    if (parsed === null || expected === null) {
       return {
         isCorrect: false,
         awardedScore: 0,
@@ -142,8 +238,20 @@ const validators = {
       return validators.pending();
     }
 
+    const subNorm = normalizeMcqText(submittedAnswer);
+    const expNorm = normalizeMcqText(answerConfig.correctOption);
+    const prefixRe = /^([a-e])\s*[).:-]\s*/i;
+    const subMatch = subNorm.match(prefixRe);
+    const expMatch = expNorm.match(prefixRe);
+    const subBare = subNorm.replace(prefixRe, "").trim();
+    const expBare = expNorm.replace(prefixRe, "").trim();
+    const expIsBareLetter = /^[a-e]$/i.test(expNorm);
+
     const isCorrect =
-      String(submittedAnswer ?? "").trim() === String(answerConfig.correctOption).trim();
+      subNorm === expNorm ||
+      ((!subMatch || !expMatch) && subBare.length > 0 && subBare === expBare) ||
+      Boolean(expIsBareLetter && subMatch && subMatch[1].toLowerCase() === expNorm.toLowerCase());
+
     return {
       isCorrect,
       awardedScore: 0,
@@ -169,12 +277,24 @@ const validators = {
           .map((s) => s.trim())
           .filter(Boolean);
 
-    const expectedSet = new Set(expectedList.map((o) => normalizeText(o, false)));
-    const submittedSet = new Set(rawSubmitted.map((o) => normalizeText(o, false)));
+    if (rawSubmitted.length !== expectedList.length) {
+      return {
+        isCorrect: false,
+        awardedScore: 0,
+        validationStatus: "evaluated",
+        feedback: "Incorrect option selection."
+      };
+    }
 
-    const isCorrect =
-      expectedSet.size === submittedSet.size &&
-      Array.from(expectedSet).every((opt) => submittedSet.has(opt));
+    const usedIdx = new Set();
+    const isCorrect = expectedList.every((exp) => {
+      const idx = rawSubmitted.findIndex(
+        (sub, i) => !usedIdx.has(i) && matchesAcceptedValue(sub, exp, false)
+      );
+      if (idx === -1) return false;
+      usedIdx.add(idx);
+      return true;
+    });
 
     return {
       isCorrect,
@@ -209,14 +329,13 @@ const validators = {
     }
 
     const isCorrect = blanks.every((blank, idx) => {
-      const userVal = normalizeText(submittedList[idx], caseSensitive);
       const accepted = Array.isArray(blank.acceptedAnswers)
         ? blank.acceptedAnswers
         : blank.expected !== undefined
           ? [blank.expected]
           : [];
       if (accepted.length === 0) return false;
-      return accepted.some((item) => normalizeText(item, caseSensitive) === userVal);
+      return accepted.some((item) => matchesAcceptedValue(submittedList[idx], item, caseSensitive));
     });
 
     return {
